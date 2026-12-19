@@ -1,14 +1,23 @@
 package db
 
 import (
-	"gorm.io/driver/mysql"
+	"os"
+
+	"github.com/joho/godotenv"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
 
 func GetConnection() *gorm.DB {
-	dsn := "dika:wm050604@tcp(127.0.0.1:3306)/joker?charset=utf8mb4&parseTime=True&loc=Local"
-	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
+	_ = godotenv.Load()
+
+	dsn := os.Getenv("DB_URL")
+	if dsn == "" {
+		dsn = "postgres://postgres:postgres@localhost:5432/krakit?sslmode=disable"
+	}
+
+	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Info),
 	})
 

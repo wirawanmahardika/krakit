@@ -13,6 +13,7 @@ import { motion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
+import BrandLogo from "@/components/BrandLogo";
 import ModalConfirmation, { openModal } from "./Modal";
 
 type NavItem = {
@@ -60,8 +61,8 @@ export default function AdminSidebar() {
 
   return (
     <div className="shrink-0 basis-1/6 h-full bg-base-200 flex flex-col">
-      <div className="p-3 bg-base-300 text-center font-bold text-2xl">
-        ADMIN
+      <div className="p-3 bg-base-300 flex items-center justify-center">
+        <BrandLogo size="sm" suffix="Admin" />
       </div>
 
       {navigations.map((n, i) => {

@@ -1,14 +1,11 @@
-CREATE TABLE
-  users (
-    id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT                                ,
-    username VARCHAR(100) NOT NULL                                            ,
-    `password` VARCHAR(100) NOT NULL                                          ,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP                            ,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    deleted_at TIMESTAMP
-  ) ENGINE=innodb;
+CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  username VARCHAR(100) NOT NULL,
+  password VARCHAR(100) NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+  deleted_at TIMESTAMPTZ
+);
 
-INSERT INTO
-  users (username, `password`)
-VALUES
-  ("joko", "joko123");
+INSERT INTO users (username, password)
+VALUES ('joko', 'joko123');

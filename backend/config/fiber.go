@@ -2,7 +2,7 @@ package config
 
 import (
 	"fmt"
-	"joki-backend/helper"
+	"krakit-backend/helper"
 
 	"github.com/gofiber/fiber/v2"
 )

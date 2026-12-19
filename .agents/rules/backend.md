@@ -14,7 +14,7 @@ Follow the existing layered structure in `backend/`:
 - `controller/` — HTTP request parsing and Fiber response formatting
 - `service/` — Business logic and GORM queries
 - `model/` — Database models and DTOs
-- `db/` — MySQL connection (`connect.go`) and migrations (`db/migration/`)
+- `db/` — PostgreSQL connection (`connect.go`) and migrations (`db/migration/`)
 - `storage/` — S3-compatible blob storage (`blob_storage.go`) for thumbnails and videos
 
 ## Route Protection
@@ -26,4 +26,4 @@ Follow the existing layered structure in `backend/`:
 ## Environment & Safety
 
 - Load environment variables (`ADMIN`, `ADMIN_PASSWORD`, `AWS_BUCKET`, `AWS_ENDPOINT`, and DB config) from `backend/.env` rather than hardcoding secrets.
-- Verify Go changes compile with `bun run build:backend` (or `cd backend && go build ./...`).
+- Verify Go changes compile with `make build-backend` (or `cd backend && go build ./...`).

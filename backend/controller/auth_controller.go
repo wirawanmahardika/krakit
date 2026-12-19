@@ -1,8 +1,8 @@
 package controller
 
 import (
-	"joki-backend/model"
-	"joki-backend/service"
+	"krakit-backend/model"
+	"krakit-backend/service"
 
 	"github.com/gofiber/fiber/v2"
 )

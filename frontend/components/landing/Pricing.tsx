@@ -14,17 +14,17 @@ export default function Pricing() {
 
         <div className="grid md:grid-cols-3 justify-items-end gap-5 mt-10">
           <Card
-            message="Dari Joker : Halo, saya ingin order jasa joki dan belajar di paket landing page"
+            message="Halo Krakit, saya ingin order project dan belajar di paket landing page"
             title="Landing Page"
             price="30k - 100k"
           />
           <Card
-            message="Dari Joker : Halo, saya ingin order jasa joki dan belajar di paket monolith app"
+            message="Halo Krakit, saya ingin order project dan belajar di paket monolith app"
             title="Monolith App"
             price="100k - 300k"
           />
           <Card
-            message="Dari Joker : Halo, saya ingin order jasa joki dan belajar di paket monolith app + admin panel"
+            message="Halo Krakit, saya ingin order project dan belajar di paket monolith app + admin panel"
             title="Monolith App + Admin Panel"
             price="200k - 500k"
           />

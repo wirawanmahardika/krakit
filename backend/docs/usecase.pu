@@ -5,7 +5,7 @@ left to right direction
 actor klien as user
 actor admin
 
-rectangle "Joki Online" {
+rectangle "Krakit" {
     user -- (masuk menggunakan\nkode kode unik)
     user -- (negosiasi di fitur chat)
     user -- (melihat progress\ndari pembuatan aplikasi)

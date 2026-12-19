@@ -1,2 +1,2 @@
-perintah up : migrate -database 'mysql://dika:wm050604@tcp(localhost:3306)/joker' -path db/migration up
-perintah down : migrate -database 'mysql://dika:wm050604@tcp(localhost:3306)/joker' -path db/migration down
+perintah up : migrate -database 'postgres://postgres:postgres@localhost:5432/krakit?sslmode=disable' -path db/migration up
+perintah down : migrate -database 'postgres://postgres:postgres@localhost:5432/krakit?sslmode=disable' -path db/migration down

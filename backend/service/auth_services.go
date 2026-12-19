@@ -2,8 +2,8 @@ package service
 
 import (
 	"errors"
-	"joki-backend/helper"
-	"joki-backend/model"
+	"krakit-backend/helper"
+	"krakit-backend/model"
 	"os"
 
 	"github.com/gofiber/fiber/v2"

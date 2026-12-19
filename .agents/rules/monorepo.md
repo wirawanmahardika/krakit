@@ -1,26 +1,27 @@
 ---
-description: JOKER monorepo structure, ports, package manager, and workspace conventions
+description: Krakit monorepo structure, ports, package manager, and workspace conventions
 ---
 
 # Monorepo Guidelines
 
 This repository is a monorepo containing two top-level codebases:
 
-- `backend/` — Go 1.24 REST API (Fiber v2 + GORM + MySQL + JWT + S3 Blob Storage)
+- `backend/` — Go 1.24 REST API (Fiber v2 + GORM + PostgreSQL + JWT + S3 Blob Storage)
 - `frontend/` — Next.js 16 App Router web app (React 19 + TypeScript + Tailwind CSS v4 + DaisyUI v5)
 
 ## Ports & Local Development
 
-- **Backend**: runs on `http://localhost:3000` (`bun run dev:backend`)
-- **Frontend**: runs on `http://localhost:4000` (`bun run dev:frontend`)
+- **Backend**: runs on `http://localhost:3000` (`make dev-backend`)
+- **Frontend**: runs on `http://localhost:4000` (`make dev-frontend`)
 - Do not change the frontend port to `3000` without updating `backend/main.go` and `backend/config/cors.go`.
 
 ## Package Manager & Scripts
 
 - Always use **Bun** (`bun`, `bun add`, `bun run`) for JavaScript/TypeScript tasks—never mix `npm` or `yarn` lockfiles.
-- Use root workspace scripts from `package.json`:
-  - `bun run dev:frontend` / `bun run build:frontend` / `bun run lint:frontend`
-  - `bun run dev:backend` / `bun run build:backend`
+- Use root `Makefile` commands:
+  - `make dev-frontend` / `make build-frontend` / `make lint-frontend`
+  - `make dev-backend` / `make build-backend`
+  - `make build` / `make help`
 
 ## Environment & Security
 

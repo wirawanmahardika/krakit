@@ -1,7 +1,7 @@
 package helper
 
 import (
-	"joki-backend/model"
+	"krakit-backend/model"
 	"time"
 
 	"github.com/gofiber/fiber/v2"

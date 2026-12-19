@@ -3,9 +3,9 @@ export default function Invitation() {
     <div id="how-to-order" className="bg-base-100 py-10 mt-10">
       <div className="container p-10 mx-auto">
         <div className="flex flex-col justify-between gap-y-3 items-center">
-          <span className="text-3xl">Simpel step order jokian</span>
+          <span className="text-3xl">Langkah Mudah Order Project</span>
           <p className="mt-3 text-center md:text-left md:mt-0">
-            Order jokian dengan mudah hanya dengan 3 step berikut :
+            Mulai project bersama Krakit hanya dengan 3 langkah berikut:
           </p>
         </div>
 

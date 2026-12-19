@@ -2,9 +2,9 @@ package controller
 
 import (
 	"fmt"
-	"joki-backend/helper"
-	"joki-backend/model"
-	"joki-backend/service"
+	"krakit-backend/helper"
+	"krakit-backend/model"
+	"krakit-backend/service"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"

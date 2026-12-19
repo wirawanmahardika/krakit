@@ -1,12 +1,12 @@
 package main
 
 import (
-	"joki-backend/config"
-	"joki-backend/controller"
-	"joki-backend/db"
-	"joki-backend/middleware"
-	"joki-backend/service"
-	"joki-backend/storage"
+	"krakit-backend/config"
+	"krakit-backend/controller"
+	"krakit-backend/db"
+	"krakit-backend/middleware"
+	"krakit-backend/service"
+	"krakit-backend/storage"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"

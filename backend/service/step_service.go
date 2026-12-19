@@ -2,7 +2,7 @@ package service
 
 import (
 	"errors"
-	"joki-backend/model"
+	"krakit-backend/model"
 
 	"github.com/gofiber/fiber/v2"
 	"gorm.io/gorm"

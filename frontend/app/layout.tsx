@@ -14,10 +14,26 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "JOKER - Joki Online & Project Based Learning",
-  description: "Selesaikan Tugas IT Anda Sambil Belajar bersama JOKER.",
+  title: "Krakit — Rakit Project IT Sambil Belajar",
+  description:
+    "Platform pengerjaan dan pembelajaran project IT berbasis project-based learning untuk mahasiswa. Pantau progress, tonton video tutorial khusus, dan kuasai teknologinya.",
   icons: {
-    icon: "/favicon.png",
+    icon: "/icon.svg",
+  },
+  openGraph: {
+    title: "Krakit — Rakit Project IT Sambil Belajar",
+    description:
+      "Selesaikan tugas & project IT sambil memahami cara kerjanya bersama Krakit.",
+    images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "Krakit" }],
+    locale: "id_ID",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Krakit — Rakit Project IT Sambil Belajar",
+    description:
+      "Selesaikan tugas & project IT sambil memahami cara kerjanya bersama Krakit.",
+    images: ["/og-image.jpg"],
   },
 };
 

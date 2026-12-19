@@ -3,6 +3,7 @@
 import { Menu } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
@@ -11,8 +12,8 @@ export default function Navbar() {
     <div className="bg-base-100 w-full sticky top-0 z-50 md:border-none border-b border-gray-700">
       <nav className="container mx-auto navbar h-1/12 shrink-0 px-4 md:px-0">
         <div className="flex-1">
-          <Link href="/" className="btn btn-ghost text-3xl">
-            JOKER
+          <Link href="/" className="btn btn-ghost px-2">
+            <BrandLogo size="md" />
           </Link>
         </div>
         <div className="hidden md:block flex-none">

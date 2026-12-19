@@ -1,8 +1,8 @@
-# JOKER Monorepo
+# Krakit Monorepo
 
-Monorepo yang menyatukan seluruh codebase JOKER ke dalam dua direktori utama:
+Monorepo yang menyatukan seluruh codebase **Krakit** (*Rakit Project IT Sambil Belajar*) ke dalam dua direktori utama:
 
-- `backend/` — REST API menggunakan Go (Fiber v2 + GORM + MySQL + JWT)
+- `backend/` — REST API menggunakan Go (Fiber v2 + GORM + PostgreSQL + JWT)
 - `frontend/` — Aplikasi web Next.js 16 (App Router + Tailwind CSS v4 + DaisyUI v5) yang menggabungkan:
   - **Landing Page**: `/`
   - **Learning App (User)**: `/login`, `/home`, `/learn`, `/watch/[id_step]/tutorial/[id_tutorial]`
@@ -14,10 +14,12 @@ Monorepo yang menyatukan seluruh codebase JOKER ke dalam dua direktori utama:
 1. Salin `frontend/.env.example` menjadi `frontend/.env.local` dan sesuaikan nilainya.
 2. Jalankan development server:
    ```bash
-   bun run dev:frontend
+   make dev-frontend
    ```
 
 ### Backend
 ```bash
-bun run dev:backend
+make dev-backend
 ```
+
+Lihat semua perintah yang tersedia dengan `make help`.

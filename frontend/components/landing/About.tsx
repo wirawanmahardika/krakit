@@ -17,7 +17,7 @@ export default function About() {
         </div>
         <div className="hidden lg:block">
           <p>
-            Joki Kami dirancang untuk memberdayakan Anda dengan keterampilan
+            Krakit dirancang untuk memberdayakan Anda dengan keterampilan
             yang dibutuhkan untuk mendapatkan nilai yang diimpikan. Dengan fokus
             pada pengetahuan praktis dan penerapan di dunia nyata, Anda akan
             siap memahami gambaran besar tentang cara pembuatan aplikasi serta

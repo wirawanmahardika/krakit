@@ -11,7 +11,6 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import ModalConfirmation, { openModal } from "@/components/admin/Modal";
-import { tutorialTambahanReducer } from "@/hooks/reducers/tutorialTambahanReducer";
 import { adminApi, getErrorMessage } from "@/lib/api";
 import { formatHostname } from "@/lib/format";
 import {
@@ -20,10 +19,14 @@ import {
   loadingSuccessToast,
   loadingToast,
 } from "@/lib/toast";
-import { defaultTutorialTambahan } from "@/types/tutorialTambahan";
+import { listReducer } from "@/reducers/listReducer";
+import type { TutorialTambahanType } from "@/types/tutorialTambahan";
 
 export default function TutorialTambahanInfoPage() {
-  const [resources, dispatch] = useReducer(tutorialTambahanReducer, []);
+  const [resources, dispatch] = useReducer(
+    listReducer<TutorialTambahanType>,
+    []
+  );
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(0);
@@ -32,7 +35,7 @@ export default function TutorialTambahanInfoPage() {
     const controller = new AbortController();
     adminApi
       .getResources(controller.signal)
-      .then((data) => dispatch({ type: "isi", payload: data }))
+      .then((data) => dispatch({ type: "set", payload: data }))
       .catch((err) => {
         if ((err as Error).name !== "AbortError") {
           errorToast(getErrorMessage(err, "Gagal memuat referensi belajar"));
@@ -59,10 +62,7 @@ export default function TutorialTambahanInfoPage() {
     const idToast = loadingToast("Menghapus referensi belajar...");
     try {
       const msg = await adminApi.deleteResource(selectedId);
-      dispatch({
-        type: "hapus",
-        payload: [{ ...defaultTutorialTambahan, id: selectedId }],
-      });
+      dispatch({ type: "remove", id: selectedId });
       loadingSuccessToast(idToast, msg || "Referensi berhasil dihapus");
     } catch (error) {
       loadingErrorToast(

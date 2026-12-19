@@ -1,0 +1,66 @@
+@startuml Krakit_UseCase
+left to right direction
+
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam nodesep 18
+skinparam ranksep 55
+skinparam padding 6
+skinparam DefaultFontName SansSerif
+
+actor "Pengunjung" as guest
+actor "Mahasiswa" as student
+actor "Admin" as admin
+
+student -up-|> guest
+
+rectangle "Sistem Krakit" {
+    package "Publik" {
+        usecase "Melihat Informasi Layanan\n& Tech Stack" as UC_Landing
+        usecase "Menghubungi Tim\nvia WhatsApp" as UC_ContactWA
+    }
+
+    package "Ruang Belajar" {
+        usecase "Melihat Progress\nMilestone Project" as UC_Progress
+        usecase "Menjelajahi Katalog\nMateri Belajar" as UC_Catalog
+        usecase "Menonton Video\nTutorial" as UC_Watch
+        usecase "Mengakses Referensi\nBelajar Tambahan" as UC_ExtraRef
+    }
+
+    package "Autentikasi" {
+        usecase "Login" as UC_Login
+        usecase "Logout" as UC_Logout
+    }
+
+    package "Panel Admin" {
+        usecase "Melihat Dashboard\nAnalitik Admin" as UC_AdminDash
+        usecase "Mengelola Akun\nMahasiswa (CRUD)" as UC_ManageUser
+        usecase "Mengelola Milestone\n& Status Progress (CRUD)" as UC_ManageStep
+        usecase "Mengelola Video\nTutorial (CRUD)" as UC_ManageTutorial
+        usecase "Mengelola Referensi\nBelajar Tambahan (CRUD)" as UC_ManageRef
+    }
+}
+
+' Aktor kiri: Pengunjung & Mahasiswa
+guest --> UC_Landing
+guest --> UC_ContactWA
+
+student --> UC_Progress
+student --> UC_Catalog
+student --> UC_Watch
+student --> UC_Login
+student --> UC_Logout
+
+' Relasi extend di Ruang Belajar (mengarah ke kanan agar tidak memotong garis aktor)
+UC_Watch <.. UC_ExtraRef : <<extend>>
+
+' Aktor kanan: Admin (terpisah di sisi kanan agar garis tidak tumpang tindih)
+UC_Login <-- admin
+UC_Logout <-- admin
+UC_AdminDash <-- admin
+UC_ManageUser <-- admin
+UC_ManageStep <-- admin
+UC_ManageTutorial <-- admin
+UC_ManageRef <-- admin
+
+@enduml

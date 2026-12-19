@@ -12,15 +12,12 @@ import {
 import Link from "next/link";
 import { type CSSProperties, useEffect, useState } from "react";
 import TutorialCard from "@/components/learning/TutorialCard";
-import { useUserAuth } from "@/hooks/useAuth";
 import { getErrorMessage, learningApi } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { errorToast } from "@/lib/toast";
 import type { LearningOverview, LearningStepItem } from "@/types/overview";
 
 export default function HomePage() {
-  useUserAuth();
-
   const [overview, setOverview] = useState<LearningOverview | null>(null);
   const [selectedStepId, setSelectedStepId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);

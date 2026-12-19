@@ -4,7 +4,6 @@ import { Footprints, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import ModalConfirmation, { openModal } from "@/components/admin/Modal";
-import { stepReducer } from "@/hooks/reducers/stepReducer";
 import { adminApi, getErrorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import {
@@ -14,12 +13,13 @@ import {
   loadingToast,
   successToast,
 } from "@/lib/toast";
-import { defaultStep, type StepType } from "@/types/step";
+import { listReducer } from "@/reducers/listReducer";
+import type { StepType } from "@/types/step";
 
 type FilterStatus = "all" | "done" | "pending";
 
 export default function StepInfoPage() {
-  const [steps, dispatch] = useReducer(stepReducer, []);
+  const [steps, dispatch] = useReducer(listReducer<StepType>, []);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
@@ -30,7 +30,7 @@ export default function StepInfoPage() {
     const controller = new AbortController();
     adminApi
       .getSteps(controller.signal)
-      .then((data) => dispatch({ type: "isi", payload: data }))
+      .then((data) => dispatch({ type: "set", payload: data }))
       .catch((err) => {
         if ((err as Error).name !== "AbortError") {
           errorToast(getErrorMessage(err, "Gagal memuat data milestone"));
@@ -57,10 +57,7 @@ export default function StepInfoPage() {
   const handleToggleStatus = async (step: StepType) => {
     const nextStatus = !step.status;
     setTogglingId(step.id);
-    const updatedList = steps.map((item) =>
-      item.id === step.id ? { ...item, status: nextStatus } : item
-    );
-    dispatch({ type: "isi", payload: updatedList });
+    dispatch({ type: "update", payload: { ...step, status: nextStatus } });
 
     try {
       await adminApi.updateStep(step.id, { status: nextStatus });
@@ -68,7 +65,7 @@ export default function StepInfoPage() {
         `Status "${step.name}" diubah ke ${nextStatus ? "Selesai" : "Belum Selesai"}`
       );
     } catch (error) {
-      dispatch({ type: "isi", payload: steps });
+      dispatch({ type: "update", payload: step });
       errorToast(getErrorMessage(error, "Gagal memperbarui status step"));
     } finally {
       setTogglingId(null);
@@ -80,7 +77,7 @@ export default function StepInfoPage() {
     const idToast = loadingToast("Menghapus milestone...");
     try {
       const msg = await adminApi.deleteStep(selectedId);
-      dispatch({ type: "hapus", payload: [{ ...defaultStep, id: selectedId }] });
+      dispatch({ type: "remove", id: selectedId });
       loadingSuccessToast(idToast, msg || "Milestone berhasil dihapus");
     } catch (error) {
       loadingErrorToast(

@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import TutorialCard from "@/components/learning/TutorialCard";
-import { useUserAuth } from "@/hooks/useAuth";
 import { getErrorMessage, learningApi } from "@/lib/api";
 import { errorToast } from "@/lib/toast";
 import type { LearningStepItem } from "@/types/overview";
@@ -18,8 +17,6 @@ import type { LearningStepItem } from "@/types/overview";
 type StatusFilter = "all" | "done" | "pending";
 
 export default function LearnPage() {
-  useUserAuth();
-
   const [steps, setSteps] = useState<LearningStepItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");

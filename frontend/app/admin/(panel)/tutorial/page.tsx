@@ -4,7 +4,6 @@ import { BookOpen, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import ModalConfirmation, { openModal } from "@/components/admin/Modal";
-import { tutorialReducer } from "@/hooks/reducers/tutorialReducer";
 import { adminApi, getErrorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import {
@@ -13,10 +12,11 @@ import {
   loadingSuccessToast,
   loadingToast,
 } from "@/lib/toast";
-import { defaultTutorial } from "@/types/tutorial";
+import { listReducer } from "@/reducers/listReducer";
+import type { TutorialType } from "@/types/tutorial";
 
 export default function TutorialInfoPage() {
-  const [tutorials, dispatch] = useReducer(tutorialReducer, []);
+  const [tutorials, dispatch] = useReducer(listReducer<TutorialType>, []);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(0);
@@ -25,7 +25,7 @@ export default function TutorialInfoPage() {
     const controller = new AbortController();
     adminApi
       .getTutorials(controller.signal)
-      .then((data) => dispatch({ type: "isi", payload: data }))
+      .then((data) => dispatch({ type: "set", payload: data }))
       .catch((err) => {
         if ((err as Error).name !== "AbortError") {
           errorToast(getErrorMessage(err, "Gagal memuat data tutorial"));
@@ -51,10 +51,7 @@ export default function TutorialInfoPage() {
     const idToast = loadingToast("Menghapus video tutorial...");
     try {
       const msg = await adminApi.deleteTutorial(selectedId);
-      dispatch({
-        type: "hapus",
-        payload: [{ ...defaultTutorial, id: selectedId }],
-      });
+      dispatch({ type: "remove", id: selectedId });
       loadingSuccessToast(idToast, msg || "Tutorial berhasil dihapus");
     } catch (error) {
       loadingErrorToast(

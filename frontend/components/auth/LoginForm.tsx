@@ -12,10 +12,11 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
 import ThemeToggle from "@/components/ThemeToggle";
 import { authApi, getErrorMessage } from "@/lib/api";
+import { setSession } from "@/lib/auth";
 import { errorToast, successToast } from "@/lib/toast";
 
 type LoginFormProps = {
@@ -35,18 +36,6 @@ export default function LoginForm({ mode }: LoginFormProps) {
 
   const isAdmin = mode === "admin";
 
-  useEffect(() => {
-    const token = localStorage.getItem("token");
-    const role = localStorage.getItem("role");
-    if (isAdmin) {
-      if (token && role === "admin") {
-        router.replace("/admin");
-      }
-    } else if (token) {
-      router.replace("/home");
-    }
-  }, [isAdmin, router]);
-
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submitting) return;
@@ -64,10 +53,7 @@ export default function LoginForm({ mode }: LoginFormProps) {
         return;
       }
 
-      localStorage.setItem("token", res.token);
-      if (res.role) {
-        localStorage.setItem("role", res.role);
-      }
+      setSession(res.token, res.role || (isAdmin ? "admin" : "user"));
 
       successToast(
         isAdmin ? "Selamat datang di Admin Console" : `Selamat datang, ${username}!`

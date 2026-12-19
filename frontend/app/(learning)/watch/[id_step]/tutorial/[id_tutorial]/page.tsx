@@ -12,7 +12,6 @@ import {
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { useUserAuth } from "@/hooks/useAuth";
 import { getErrorMessage, learningApi } from "@/lib/api";
 import { formatDate, formatHostname } from "@/lib/format";
 import { errorToast } from "@/lib/toast";
@@ -21,8 +20,6 @@ import type { TutorialType } from "@/types/tutorial";
 import type { TutorialTambahanType } from "@/types/tutorialTambahan";
 
 export default function WatchPage() {
-  useUserAuth();
-
   const params = useParams<{ id_step: string; id_tutorial: string }>();
   const idStep = params.id_step;
   const idTutorial = params.id_tutorial;

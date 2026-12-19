@@ -4,7 +4,6 @@ import { Eye, EyeOff, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import ModalConfirmation, { openModal } from "@/components/admin/Modal";
-import { userReducer } from "@/hooks/reducers/userReducer";
 import { adminApi, getErrorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import {
@@ -13,10 +12,11 @@ import {
   loadingSuccessToast,
   loadingToast,
 } from "@/lib/toast";
-import { defaultUser } from "@/types/user";
+import { listReducer } from "@/reducers/listReducer";
+import type { UserType } from "@/types/user";
 
 export default function UserInfoPage() {
-  const [users, dispatch] = useReducer(userReducer, []);
+  const [users, dispatch] = useReducer(listReducer<UserType>, []);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState(0);
@@ -26,7 +26,7 @@ export default function UserInfoPage() {
     const controller = new AbortController();
     adminApi
       .getUsers(controller.signal)
-      .then((data) => dispatch({ type: "isi", payload: data }))
+      .then((data) => dispatch({ type: "set", payload: data }))
       .catch((err) => {
         if ((err as Error).name !== "AbortError") {
           errorToast(getErrorMessage(err, "Gagal memuat data mahasiswa"));
@@ -52,7 +52,7 @@ export default function UserInfoPage() {
     const idToast = loadingToast("Menghapus akun mahasiswa...");
     try {
       const msg = await adminApi.deleteUser(selectedId);
-      dispatch({ type: "hapus", payload: [{ ...defaultUser, id: selectedId }] });
+      dispatch({ type: "remove", id: selectedId });
       loadingSuccessToast(idToast, msg || "User berhasil dihapus");
     } catch (error) {
       loadingErrorToast(

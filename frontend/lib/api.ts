@@ -1,3 +1,4 @@
+import { clearSession, getAccessToken, setSession } from "@/lib/auth";
 import type { AdminDashboard, LearningOverview } from "@/types/overview";
 import type { StepType } from "@/types/step";
 import type { TutorialType } from "@/types/tutorial";
@@ -55,8 +56,7 @@ let refreshPromise: Promise<string> | null = null;
 
 function clearSessionAndRedirect(redirectPath: string) {
   if (typeof window !== "undefined") {
-    localStorage.removeItem("token");
-    localStorage.removeItem("role");
+    clearSession();
     window.location.href = redirectPath;
   }
 }
@@ -113,12 +113,7 @@ async function refreshAccessToken(): Promise<string> {
             data
           );
         }
-        if (typeof window !== "undefined") {
-          localStorage.setItem("token", String(data.token));
-          if (data.role) {
-            localStorage.setItem("role", String(data.role));
-          }
-        }
+        setSession(String(data.token), data.role ? String(data.role) : undefined);
         return String(data.token);
       })
       .finally(() => {
@@ -136,8 +131,8 @@ export async function apiFetch<T>(
   const { auth = "none", body, headers: inputHeaders, ...rest } = options;
   const headers = new Headers(inputHeaders);
 
-  if (auth !== "none" && typeof window !== "undefined") {
-    const token = localStorage.getItem("token");
+  if (auth !== "none") {
+    const token = getAccessToken();
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
@@ -212,10 +207,7 @@ export async function logoutSession(): Promise<void> {
   } catch {
     // Always clear local session even if backend is unreachable.
   } finally {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("token");
-      localStorage.removeItem("role");
-    }
+    clearSession();
   }
 }
 

@@ -1,14 +1,32 @@
 package middleware
 
 import (
+	"krakit-backend/internal/platform/token"
+
 	jwtware "github.com/gofiber/contrib/v3/jwt"
 	"github.com/gofiber/fiber/v3"
-	"github.com/golang-jwt/jwt/v5"
 )
 
-func JwtAuth(secret string) fiber.Handler {
+func JwtAuth(tokens *token.Manager) fiber.Handler {
 	return jwtware.New(jwtware.Config{
-		SigningKey: jwtware.SigningKey{Key: []byte(secret)},
+		SigningKey: jwtware.SigningKey{
+			JWTAlg: jwtware.HS256,
+			Key:    tokens.SigningSecret(),
+		},
+		Claims:        &token.Claims{},
+		ParserOptions: tokens.ParserOptions(),
+		SuccessHandler: func(c fiber.Ctx) error {
+			claims := Claims(c)
+			if claims == nil ||
+				claims.TokenType != token.TokenTypeAccess ||
+				claims.ID == "" ||
+				claims.Subject == "" {
+				return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+					"error": "Unauthorized",
+				})
+			}
+			return c.Next()
+		},
 		ErrorHandler: func(c fiber.Ctx, err error) error {
 			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 				"error": "Unauthorized",
@@ -19,30 +37,38 @@ func JwtAuth(secret string) fiber.Handler {
 
 func AuthAdmin(c fiber.Ctx) error {
 	if Role(c) != "admin" {
-		return c.SendStatus(fiber.StatusUnauthorized)
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error": "Forbidden",
+		})
 	}
 
 	return c.Next()
 }
 
-func Claims(c fiber.Ctx) jwt.MapClaims {
-	token := jwtware.FromContext(c)
-	if token == nil {
-		return jwt.MapClaims{}
+func Claims(c fiber.Ctx) *token.Claims {
+	t := jwtware.FromContext(c)
+	if t == nil {
+		return nil
 	}
-	claims, ok := token.Claims.(jwt.MapClaims)
+	claims, ok := t.Claims.(*token.Claims)
 	if !ok {
-		return jwt.MapClaims{}
+		return nil
 	}
 	return claims
 }
 
 func Role(c fiber.Ctx) string {
-	role, _ := Claims(c)["role"].(string)
-	return role
+	claims := Claims(c)
+	if claims == nil {
+		return ""
+	}
+	return claims.Role
 }
 
 func UserID(c fiber.Ctx) uint {
-	id, _ := Claims(c)["id"].(float64)
-	return uint(id)
+	claims := Claims(c)
+	if claims == nil {
+		return 0
+	}
+	return claims.UserID
 }

@@ -28,7 +28,8 @@ export default function AdminLoginPage() {
     try {
       const res = await axios.post(
         (process.env.NEXT_PUBLIC_SERVER_URL || "") + "/login",
-        { username, password }
+        { username, password },
+        { withCredentials: true }
       );
 
       if (res.data.role !== "admin") {

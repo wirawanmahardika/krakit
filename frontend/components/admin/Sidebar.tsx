@@ -14,6 +14,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
+import { logoutSession } from "@/lib/axios";
 import ModalConfirmation, { openModal } from "./Modal";
 
 type NavItem = {
@@ -53,9 +54,8 @@ export default function AdminSidebar() {
     },
   ];
 
-  const logout = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("role");
+  const logout = async () => {
+    await logoutSession();
     router.push("/admin/login");
   };
 

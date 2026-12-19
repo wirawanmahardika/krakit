@@ -4,6 +4,7 @@ import { BookOpen, House, LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { MouseEvent, ReactNode } from "react";
+import { logoutSession } from "@/lib/axios";
 
 export default function LearningNavbar() {
   const router = useRouter();
@@ -17,10 +18,9 @@ export default function LearningNavbar() {
     }
   };
 
-  const logout = (e: MouseEvent<HTMLButtonElement>) => {
+  const logout = async (e: MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
-    localStorage.removeItem("token");
-    localStorage.removeItem("role");
+    await logoutSession();
     router.push("/login");
   };
 

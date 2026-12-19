@@ -15,6 +15,9 @@ import (
 
 func main() {
 	cfg := config.Load()
+	if err := cfg.ValidateForAPI(); err != nil {
+		log.Fatalf("invalid configuration: %v", err)
+	}
 
 	db, err := database.NewPostgres(cfg.DBURL)
 	if err != nil {
@@ -29,7 +32,10 @@ func main() {
 	blobStorage := storage.NewBlobStorage(cfg.AWSBucket, cfg.AWSEndpoint)
 	defer blobStorage.Close()
 
-	srv := server.New(cfg, db, blobStorage)
+	srv, err := server.New(cfg, db, blobStorage)
+	if err != nil {
+		log.Fatalf("failed to initialize server: %v", err)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

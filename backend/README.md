@@ -53,7 +53,13 @@ cp .env.example .env
 | `DB_URL` | Ya | `postgres://postgres:postgres@localhost:5432/krakit?sslmode=disable` | DSN PostgreSQL |
 | `ADMIN` | Ya | - | Username akun admin |
 | `ADMIN_PASSWORD` | Ya | - | Password akun admin |
-| `JWT_SECRET` | Tidak | `secret` | Secret key untuk signing/verifikasi JWT |
+| `JWT_SECRET` | Ya | - | Secret key HS256 minimal 32 byte (`openssl rand -base64 32`) |
+| `JWT_ISSUER` | Tidak | `krakit-api` | Nilai claim `iss` pada JWT |
+| `JWT_AUDIENCE` | Tidak | `krakit-client` | Nilai claim `aud` pada JWT |
+| `JWT_ACCESS_TTL` | Tidak | `15m` | Masa berlaku Access Token (format Go duration) |
+| `JWT_REFRESH_TTL` | Tidak | `168h` | Masa berlaku Refresh Token (default 7 hari) |
+| `COOKIE_SECURE` | Tidak | `false` | Set `true` di production (HTTPS) untuk cookie refresh token |
+| `COOKIE_SAME_SITE` | Tidak | `Lax` | Kebijakan SameSite cookie (`Lax`, `Strict`, atau `None`) |
 | `SERVER_ADDR` | Tidak | `localhost:3000` | Alamat & port server HTTP |
 | `CORS_ORIGINS` | Tidak | `http://localhost:4000,http://localhost:4001` | Daftar origin CORS (dipisah koma) |
 | `AWS_BUCKET` | Untuk media | - | Nama bucket S3 |
@@ -113,7 +119,9 @@ go test -v ./...
 ## Ringkasan Endpoint
 
 ### Public
-- `POST /login` — Login admin atau client, mengembalikan JWT token
+- `POST /login` — Login admin atau client; mengembalikan short-lived Access Token (`Bearer`) dan menyetel Refresh Token di cookie `HttpOnly` (`krakit_refresh_token`)
+- `POST /auth/refresh` — Memutar (rotate) Refresh Token dari cookie `HttpOnly` dan menerbitkan Access Token baru (mendukung reuse detection)
+- `POST /auth/logout` — Mencabut (revoke) Refresh Token di database dan menghapus cookie `HttpOnly`
 
 ### Authenticated (Bearer JWT)
 - `GET /steps` — Daftar step milik user

@@ -2,6 +2,7 @@ package server
 
 import (
 	"errors"
+	"fmt"
 	"log"
 
 	"krakit-backend/internal/config"
@@ -12,6 +13,7 @@ import (
 	"krakit-backend/internal/modules/user"
 	"krakit-backend/internal/platform/database"
 	"krakit-backend/internal/platform/storage"
+	"krakit-backend/internal/platform/token"
 	"krakit-backend/internal/server/middleware"
 
 	"github.com/gofiber/fiber/v3"
@@ -19,7 +21,12 @@ import (
 	"gorm.io/gorm"
 )
 
-func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) *fiber.App {
+func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) (*fiber.App, error) {
+	tokenManager, err := token.NewManager(cfg.TokenConfig())
+	if err != nil {
+		return nil, fmt.Errorf("initialize token manager: %w", err)
+	}
+
 	app := fiber.New(fiber.Config{
 		ErrorHandler: errorHandler,
 	})
@@ -32,10 +39,11 @@ func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) *f
 		MaxAge:           3600 * 3,
 	}))
 
-	authModule := auth.NewModule(db, auth.Config{
-		AdminUser:     cfg.AdminUser,
-		AdminPassword: cfg.AdminPassword,
-		JWTSecret:     cfg.JWTSecret,
+	authModule := auth.NewModule(db, tokenManager, auth.Config{
+		AdminUser:      cfg.AdminUser,
+		AdminPassword:  cfg.AdminPassword,
+		CookieSecure:   cfg.CookieSecure,
+		CookieSameSite: cfg.CookieSameSite,
 	})
 	userModule := user.NewModule(db)
 	stepModule := step.NewModule(db)
@@ -46,7 +54,7 @@ func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) *f
 	authModule.RegisterRoutes(app)
 
 	// Authenticated routes
-	authenticated := app.Group("", middleware.JwtAuth(cfg.JWTSecret))
+	authenticated := app.Group("", middleware.JwtAuth(tokenManager))
 
 	// Admin routes (inherits JWT auth + requires admin role)
 	admin := authenticated.Group("/admin", middleware.AuthAdmin)
@@ -56,7 +64,7 @@ func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) *f
 	tutorialModule.RegisterRoutes(authenticated, admin)
 	tutorialTambahanModule.RegisterRoutes(authenticated, admin)
 
-	return app
+	return app, nil
 }
 
 func errorHandler(c fiber.Ctx, err error) error {

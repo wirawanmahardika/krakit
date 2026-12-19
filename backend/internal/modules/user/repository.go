@@ -1,13 +1,17 @@
 package user
 
-import "gorm.io/gorm"
+import (
+	"time"
+
+	"gorm.io/gorm"
+)
 
 type Repository interface {
 	Create(user *User) error
 	FindByID(id int) (*User, error)
 	FindAll() ([]User, error)
 	Delete(id int) error
-	Update(id int, fields map[string]any) error
+	Update(id int, fields map[string]any, revokeSessions bool) error
 }
 
 type gormRepository struct {
@@ -39,9 +43,37 @@ func (r *gormRepository) FindAll() ([]User, error) {
 }
 
 func (r *gormRepository) Delete(id int) error {
-	return r.db.Delete(&User{}, id).Error
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		res := tx.Delete(&User{}, id)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return revokeUserRefreshTokens(tx, id)
+	})
 }
 
-func (r *gormRepository) Update(id int, fields map[string]any) error {
-	return r.db.Model(&User{}).Where("id = ?", id).Updates(fields).Error
+func (r *gormRepository) Update(id int, fields map[string]any, revokeSessions bool) error {
+	return r.db.Transaction(func(tx *gorm.DB) error {
+		res := tx.Model(&User{}).Where("id = ?", id).Updates(fields)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		if revokeSessions {
+			return revokeUserRefreshTokens(tx, id)
+		}
+		return nil
+	})
+}
+
+func revokeUserRefreshTokens(tx *gorm.DB, userID int) error {
+	now := time.Now().UTC()
+	return tx.Table("refresh_tokens").
+		Where("role = ? AND user_id = ? AND revoked_at IS NULL", "client", userID).
+		Update("revoked_at", now).Error
 }

@@ -7,6 +7,7 @@ import (
 	"krakit-backend/internal/modules/auth"
 	"krakit-backend/internal/platform/token"
 
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -16,10 +17,15 @@ type memoryAuthRepo struct {
 	nextID uint
 }
 
-func newMemoryAuthRepo() *memoryAuthRepo {
+func newMemoryAuthRepo(t *testing.T) *memoryAuthRepo {
+	t.Helper()
+	hashed, err := bcrypt.GenerateFromPassword([]byte("joko-password"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatalf("failed to hash test password: %v", err)
+	}
 	return &memoryAuthRepo{
 		users: map[string]*auth.Credentials{
-			"joko": {ID: 7, Username: "joko", Password: "joko-password"},
+			"joko": {ID: 7, Username: "joko", Password: string(hashed)},
 		},
 		tokens: make(map[string]*auth.RefreshToken),
 		nextID: 1,
@@ -32,6 +38,15 @@ func (r *memoryAuthRepo) FindByUsername(username string) (*auth.Credentials, err
 		return nil, gorm.ErrRecordNotFound
 	}
 	return u, nil
+}
+
+func (r *memoryAuthRepo) UserExists(userID uint) (bool, error) {
+	for _, u := range r.users {
+		if u.ID == userID {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (r *memoryAuthRepo) CreateRefreshToken(rt *auth.RefreshToken) error {
@@ -102,7 +117,7 @@ func newTestTokenManager(t *testing.T) *token.Manager {
 }
 
 func TestRefreshRotationAndReuseDetection(t *testing.T) {
-	repo := newMemoryAuthRepo()
+	repo := newMemoryAuthRepo(t)
 	tm := newTestTokenManager(t)
 	svc := auth.NewService(repo, tm, auth.Config{
 		AdminUser:     "admin",
@@ -140,8 +155,44 @@ func TestRefreshRotationAndReuseDetection(t *testing.T) {
 	}
 }
 
+func TestLoginUnifiedErrorAndNoUsernameEnumeration(t *testing.T) {
+	repo := newMemoryAuthRepo(t)
+	tm := newTestTokenManager(t)
+	svc := auth.NewService(repo, tm, auth.Config{
+		AdminUser:     "admin",
+		AdminPassword: "admin-password",
+	})
+
+	_, errUnknown := svc.Login(&auth.LoginRequest{Username: "nonexistent", Password: "wrong"})
+	_, errWrongPass := svc.Login(&auth.LoginRequest{Username: "joko", Password: "wrong"})
+
+	if errUnknown == nil || errWrongPass == nil {
+		t.Fatal("expected errors for invalid credentials")
+	}
+	if errUnknown.Error() != errWrongPass.Error() {
+		t.Fatalf("login errors should match to prevent username enumeration: %q vs %q", errUnknown.Error(), errWrongPass.Error())
+	}
+}
+
+func TestRefreshRejectedWhenUserDeleted(t *testing.T) {
+	repo := newMemoryAuthRepo(t)
+	tm := newTestTokenManager(t)
+	svc := auth.NewService(repo, tm, auth.Config{})
+
+	pair, err := svc.Login(&auth.LoginRequest{Username: "joko", Password: "joko-password"})
+	if err != nil {
+		t.Fatalf("login failed: %v", err)
+	}
+
+	delete(repo.users, "joko")
+
+	if _, err := svc.Refresh(pair.RefreshToken); err == nil {
+		t.Fatal("expected refresh to fail after user deletion")
+	}
+}
+
 func TestLogoutRevokesRefreshToken(t *testing.T) {
-	repo := newMemoryAuthRepo()
+	repo := newMemoryAuthRepo(t)
 	tm := newTestTokenManager(t)
 	svc := auth.NewService(repo, tm, auth.Config{
 		AdminUser:     "admin",

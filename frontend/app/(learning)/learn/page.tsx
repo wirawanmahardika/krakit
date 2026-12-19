@@ -8,7 +8,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import TutorialCard from "@/components/learning/TutorialCard";
 import { getErrorMessage, learningApi } from "@/lib/api";
 import { errorToast } from "@/lib/toast";
@@ -20,6 +20,7 @@ export default function LearnPage() {
   const [steps, setSteps] = useState<LearningStepItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   useEffect(() => {
@@ -40,7 +41,7 @@ export default function LearnPage() {
   }, []);
 
   const filteredSteps = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     return steps
       .filter((step) => {
         if (statusFilter === "done") return step.status;
@@ -62,7 +63,7 @@ export default function LearnPage() {
         return null;
       })
       .filter((item): item is LearningStepItem => item !== null);
-  }, [steps, query, statusFilter]);
+  }, [steps, deferredQuery, statusFilter]);
 
   const totalMatchingVideos = filteredSteps.reduce(
     (acc, step) => acc + step.tutorials.length,

@@ -100,7 +100,7 @@ func validateEndpointURL(envName, raw string) error {
 type S3BlobStorage struct {
 	cfg Config
 
-	mu            sync.Mutex
+	mu            sync.RWMutex
 	client        *s3.Client
 	presignClient *s3.PresignClient
 }
@@ -112,6 +112,14 @@ func NewBlobStorage(cfg Config) BlobStorage {
 }
 
 func (b *S3BlobStorage) ensureClients(ctx context.Context) (*s3.Client, *s3.PresignClient, error) {
+	b.mu.RLock()
+	if b.client != nil && b.presignClient != nil {
+		client, presignClient := b.client, b.presignClient
+		b.mu.RUnlock()
+		return client, presignClient, nil
+	}
+	b.mu.RUnlock()
+
 	b.mu.Lock()
 	defer b.mu.Unlock()
 

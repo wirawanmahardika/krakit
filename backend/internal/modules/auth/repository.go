@@ -14,6 +14,7 @@ var (
 
 type Repository interface {
 	FindByUsername(username string) (*Credentials, error)
+	UserExists(userID uint) (bool, error)
 	CreateRefreshToken(rt *RefreshToken) error
 	FindRefreshTokenByHash(tokenHash string) (*RefreshToken, error)
 	RotateRefreshToken(oldID uint, replacedByJTI string, next *RefreshToken) error
@@ -38,6 +39,17 @@ func (r *gormRepository) FindByUsername(username string) (*Credentials, error) {
 		return nil, err
 	}
 	return user, nil
+}
+
+func (r *gormRepository) UserExists(userID uint) (bool, error) {
+	if r.db == nil {
+		return false, errors.New("database is not initialized")
+	}
+	var count int64
+	if err := r.db.Table("users").Where("id = ? AND deleted_at IS NULL", userID).Count(&count).Error; err != nil {
+		return false, err
+	}
+	return count > 0, nil
 }
 
 func (r *gormRepository) CreateRefreshToken(rt *RefreshToken) error {

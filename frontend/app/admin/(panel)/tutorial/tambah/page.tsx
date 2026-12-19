@@ -14,6 +14,15 @@ import {
 } from "@/lib/toast";
 import type { StepType } from "@/types/step";
 
+const MAX_THUMBNAIL_BYTES = 5 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+const ALLOWED_THUMB_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const ALLOWED_VIDEO_TYPES = new Set([
+  "video/mp4",
+  "video/webm",
+  "video/quicktime",
+]);
+
 export default function TutorialTambahPage() {
   const router = useRouter();
   const [steps, setSteps] = useState<StepType[]>([]);
@@ -41,6 +50,30 @@ export default function TutorialTambahPage() {
     e.preventDefault();
     if (submitting) return;
     const formData = new FormData(e.currentTarget);
+
+    const thumb = formData.get("thumbnail");
+    if (thumb instanceof File) {
+      if (thumb.size > MAX_THUMBNAIL_BYTES) {
+        errorToast("Ukuran thumbnail maksimal 5 MB");
+        return;
+      }
+      if (thumb.type && !ALLOWED_THUMB_TYPES.has(thumb.type)) {
+        errorToast("Thumbnail harus berformat PNG, JPG, atau WebP");
+        return;
+      }
+    }
+
+    const video = formData.get("video");
+    if (video instanceof File) {
+      if (video.size > MAX_VIDEO_BYTES) {
+        errorToast("Ukuran video maksimal 100 MB");
+        return;
+      }
+      if (video.type && !ALLOWED_VIDEO_TYPES.has(video.type)) {
+        errorToast("Video harus berformat MP4, WebM, atau MOV");
+        return;
+      }
+    }
 
     setSubmitting(true);
     const idToast = loadingToast("Mengunggah video & thumbnail...");
@@ -110,7 +143,7 @@ export default function TutorialTambahPage() {
               <input
                 name="thumbnail"
                 type="file"
-                accept="image/*"
+                accept="image/png,image/jpeg,image/webp"
                 className="file-input w-full bg-base-100"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
@@ -132,7 +165,7 @@ export default function TutorialTambahPage() {
               <input
                 name="video"
                 type="file"
-                accept="video/*"
+                accept="video/mp4,video/webm,video/quicktime"
                 className="file-input w-full bg-base-100"
                 onChange={(e) => {
                   const file = e.target.files?.[0];

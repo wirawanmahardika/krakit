@@ -5,6 +5,7 @@ import "gorm.io/gorm"
 type Repository interface {
 	Create(item *TutorialTambahan) error
 	FindByTutorialID(tutorialID int) ([]TutorialTambahan, error)
+	FindByUserAndTutorialID(userID uint, tutorialID int) ([]TutorialTambahan, error)
 	FindByID(id int) (*TutorialTambahan, error)
 	FindAllWithTutorial() ([]TutorialTambahan, error)
 	Delete(id int) error
@@ -34,6 +35,19 @@ func (r *gormRepository) FindByTutorialID(tutorialID int) ([]TutorialTambahan, e
 	return items, nil
 }
 
+func (r *gormRepository) FindByUserAndTutorialID(userID uint, tutorialID int) ([]TutorialTambahan, error) {
+	items := []TutorialTambahan{}
+	if err := r.db.
+		Joins("JOIN tutorials ON tutorials.id = tutorial_tambahans.id_tutorial").
+		Joins("JOIN steps ON steps.id = tutorials.id_step").
+		Where("steps.id_user = ? AND tutorial_tambahans.id_tutorial = ?", userID, tutorialID).
+		Order("tutorial_tambahans.created_at").
+		Find(&items).Error; err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 func (r *gormRepository) FindByID(id int) (*TutorialTambahan, error) {
 	item := new(TutorialTambahan)
 	if err := r.db.Take(&item, "tutorial_tambahans.id = ?", id).Error; err != nil {
@@ -51,9 +65,23 @@ func (r *gormRepository) FindAllWithTutorial() ([]TutorialTambahan, error) {
 }
 
 func (r *gormRepository) Delete(id int) error {
-	return r.db.Delete(&TutorialTambahan{}, id).Error
+	res := r.db.Delete(&TutorialTambahan{}, id)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 func (r *gormRepository) Update(id uint, fields map[string]any) error {
-	return r.db.Model(&TutorialTambahan{ID: id}).Updates(fields).Error
+	res := r.db.Model(&TutorialTambahan{ID: id}).Updates(fields)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

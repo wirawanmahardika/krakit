@@ -28,9 +28,13 @@ function subscribeTheme(callback: () => void) {
 }
 
 function getThemeSnapshot(): string {
-  return localStorage.getItem(STORAGE_KEY) === LIGHT_THEME
-    ? LIGHT_THEME
-    : DARK_THEME;
+  try {
+    return localStorage.getItem(STORAGE_KEY) === LIGHT_THEME
+      ? LIGHT_THEME
+      : DARK_THEME;
+  } catch {
+    return DARK_THEME;
+  }
 }
 
 function getServerSnapshot(): string {
@@ -51,7 +55,11 @@ export default function ThemeToggle({ className = "" }: { className?: string }) 
 
   const handleToggle = () => {
     const nextTheme = isLight ? DARK_THEME : LIGHT_THEME;
-    localStorage.setItem(STORAGE_KEY, nextTheme);
+    try {
+      localStorage.setItem(STORAGE_KEY, nextTheme);
+    } catch {
+      // Ignore privacy-mode storage errors.
+    }
     document.documentElement.setAttribute("data-theme", nextTheme);
     emitThemeChange();
   };

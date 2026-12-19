@@ -41,10 +41,13 @@ export default function UserUpdatePage() {
     e.preventDefault();
     if (submitting || !id) return;
     const formData = new FormData(e.currentTarget);
-    const payload = {
+    const rawPassword = String(formData.get("password") || "");
+    const payload: { username: string; password?: string } = {
       username: String(formData.get("username") || "").trim(),
-      password: String(formData.get("password") || ""),
     };
+    if (rawPassword.length > 0) {
+      payload.password = rawPassword;
+    }
 
     setSubmitting(true);
     const idToast = loadingToast("Memperbarui akun mahasiswa...");
@@ -88,14 +91,17 @@ export default function UserUpdatePage() {
           </fieldset>
 
           <fieldset className="fieldset">
-            <legend className="fieldset-legend">Password</legend>
+            <legend className="fieldset-legend">
+              Password Baru (Opsional)
+            </legend>
             <label className="input w-full bg-base-100">
               <input
-                defaultValue={user?.password}
                 name="password"
                 type={showPassword ? "text" : "password"}
-                autoComplete="off"
-                required
+                placeholder="Kosongkan jika tidak ingin mengubah password"
+                minLength={8}
+                maxLength={72}
+                autoComplete="new-password"
               />
               <button
                 type="button"

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"time"
 
 	"krakit-backend/internal/config"
 	"krakit-backend/internal/modules/auth"
@@ -16,9 +17,12 @@ import (
 	"krakit-backend/internal/platform/storage"
 	"krakit-backend/internal/platform/token"
 	"krakit-backend/internal/server/middleware"
+	"krakit-backend/internal/server/request"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/compress"
 	"github.com/gofiber/fiber/v3/middleware/cors"
+	"github.com/gofiber/fiber/v3/middleware/helmet"
 	"gorm.io/gorm"
 )
 
@@ -29,8 +33,26 @@ func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) (*
 	}
 
 	app := fiber.New(fiber.Config{
+		BodyLimit:    int(request.MaxVideoBytes + request.MaxThumbnailBytes + (5 << 20)),
+		ReadTimeout:  30 * time.Second,
+		WriteTimeout: 2 * time.Minute,
+		IdleTimeout:  60 * time.Second,
 		ErrorHandler: errorHandler,
 	})
+
+	hstsMaxAge := 0
+	if cfg.CookieSecure {
+		hstsMaxAge = 31536000
+	}
+	app.Use(helmet.New(helmet.Config{
+		XFrameOptions:             "DENY",
+		CrossOriginResourcePolicy: "cross-origin",
+		HSTSMaxAge:                hstsMaxAge,
+	}))
+
+	app.Use(compress.New(compress.Config{
+		Level: compress.LevelDefault,
+	}))
 
 	app.Use(cors.New(cors.Config{
 		AllowOrigins:     cfg.CORSOrigins,
@@ -45,6 +67,7 @@ func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) (*
 		AdminPassword:  cfg.AdminPassword,
 		CookieSecure:   cfg.CookieSecure,
 		CookieSameSite: cfg.CookieSameSite,
+		AllowedOrigins: cfg.CORSOrigins,
 	})
 	userModule := user.NewModule(db)
 	stepModule := step.NewModule(db)
@@ -73,6 +96,9 @@ func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) (*
 func errorHandler(c fiber.Ctx, err error) error {
 	if database.IsForeignKeyViolation(err) {
 		return c.Status(fiber.StatusBadRequest).SendString("Data masih memiliki relasi, tidak bisa dihapus")
+	}
+	if database.IsUniqueViolation(err) {
+		return c.Status(fiber.StatusConflict).SendString("Data sudah ada atau duplikat")
 	}
 
 	var fiberErr *fiber.Error

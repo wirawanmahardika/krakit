@@ -17,29 +17,40 @@ func NewHandler(service Service) *Handler {
 }
 
 func (h *Handler) CreateOne(c fiber.Ctx) error {
-	t := new(Tutorial)
-	if err := c.Bind().Body(t); err != nil {
+	req := new(CreateTutorialRequest)
+	if err := c.Bind().Body(req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "body pada permintaan tidak valid")
 	}
 
-	if t.IdStep == 0 {
+	if req.IdStep == 0 {
 		idStepInt, err := strconv.Atoi(c.FormValue("id_step"))
 		if err != nil || idStepInt <= 0 {
 			return fiber.NewError(fiber.StatusBadRequest, "body pada permintaan tidak valid")
 		}
-		t.IdStep = uint(idStepInt)
+		req.IdStep = uint(idStepInt)
 	}
 
-	thumbnail, err := request.FileToBinary(c, "thumbnail")
+	thumbnail, err := request.ReadValidatedFile(c, "thumbnail", request.ThumbnailFileRules)
 	if err != nil {
 		return err
 	}
-	video, err := request.FileToBinary(c, "video")
+	video, err := request.ReadValidatedFile(c, "video", request.VideoFileRules)
 	if err != nil {
 		return err
 	}
 
-	if err := h.service.CreateOne(c.Context(), t, thumbnail, video); err != nil {
+	t := &Tutorial{
+		IdStep:      req.IdStep,
+		Name:        req.Name,
+		Description: req.Description,
+	}
+
+	if err := h.service.CreateOne(
+		c.Context(),
+		t,
+		&MediaUpload{Data: thumbnail.Data, Ext: thumbnail.Ext},
+		&MediaUpload{Data: video.Data, Ext: video.Ext},
+	); err != nil {
 		return err
 	}
 
@@ -112,21 +123,35 @@ func (h *Handler) Update(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "Parameter pada url tidak valid")
 	}
 
-	t := new(Tutorial)
-	if err := c.Bind().Body(t); err != nil {
+	req := new(UpdateTutorialRequest)
+	if err := c.Bind().Body(req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "request body tidak valid")
 	}
 
-	thumbnail, err := request.OptionalFileToBinary(c, "thumbnail")
+	thumbnail, err := request.ReadOptionalValidatedFile(c, "thumbnail", request.ThumbnailFileRules)
 	if err != nil {
 		return err
 	}
-	video, err := request.OptionalFileToBinary(c, "video")
+	video, err := request.ReadOptionalValidatedFile(c, "video", request.VideoFileRules)
 	if err != nil {
 		return err
 	}
 
-	if err := h.service.Update(c.Context(), idTutorial, t, thumbnail, video); err != nil {
+	t := &Tutorial{
+		IdStep:      req.IdStep,
+		Name:        req.Name,
+		Description: req.Description,
+	}
+
+	var thumbUpload, videoUpload *MediaUpload
+	if thumbnail != nil {
+		thumbUpload = &MediaUpload{Data: thumbnail.Data, Ext: thumbnail.Ext}
+	}
+	if video != nil {
+		videoUpload = &MediaUpload{Data: video.Data, Ext: video.Ext}
+	}
+
+	if err := h.service.Update(c.Context(), idTutorial, t, thumbUpload, videoUpload); err != nil {
 		return err
 	}
 

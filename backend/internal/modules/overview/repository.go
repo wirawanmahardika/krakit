@@ -105,25 +105,42 @@ func (r *gormRepository) CountResourcesByTutorialIDs(tutorialIDs []uint) (map[ui
 }
 
 func (r *gormRepository) CountAdminStats() (AdminStats, error) {
-	var stats AdminStats
-	if err := r.db.Table("users").Count(&stats.TotalUsers).Error; err != nil {
-		return stats, err
+	var row struct {
+		TotalUsers     int64
+		TotalSteps     int64
+		CompletedSteps int64
+		TotalTutorials int64
+		TotalResources int64
 	}
-	if err := r.db.Table("steps").Count(&stats.TotalSteps).Error; err != nil {
-		return stats, err
+
+	const query = `
+		WITH step_stats AS (
+			SELECT COUNT(*) AS total_steps,
+			       COUNT(*) FILTER (WHERE status = true) AS completed_steps
+			FROM steps
+		)
+		SELECT
+			(SELECT COUNT(*) FROM users WHERE deleted_at IS NULL) AS total_users,
+			step_stats.total_steps,
+			step_stats.completed_steps,
+			(SELECT COUNT(*) FROM tutorials) AS total_tutorials,
+			(SELECT COUNT(*) FROM tutorial_tambahans) AS total_resources
+		FROM step_stats
+	`
+	if err := r.db.Raw(query).Scan(&row).Error; err != nil {
+		return AdminStats{}, err
 	}
-	if err := r.db.Table("steps").Where("status = ?", true).Count(&stats.CompletedSteps).Error; err != nil {
-		return stats, err
+
+	stats := AdminStats{
+		TotalUsers:     row.TotalUsers,
+		TotalSteps:     row.TotalSteps,
+		CompletedSteps: row.CompletedSteps,
+		PendingSteps:   row.TotalSteps - row.CompletedSteps,
+		TotalTutorials: row.TotalTutorials,
+		TotalResources: row.TotalResources,
 	}
-	stats.PendingSteps = stats.TotalSteps - stats.CompletedSteps
 	if stats.TotalSteps > 0 {
 		stats.CompletionRate = int((stats.CompletedSteps * 100) / stats.TotalSteps)
-	}
-	if err := r.db.Table("tutorials").Count(&stats.TotalTutorials).Error; err != nil {
-		return stats, err
-	}
-	if err := r.db.Table("tutorial_tambahans").Count(&stats.TotalResources).Error; err != nil {
-		return stats, err
 	}
 	return stats, nil
 }
@@ -133,6 +150,7 @@ func (r *gormRepository) FindUsersWithProgress(limit int) ([]AdminUserProgress, 
 	if err := r.db.
 		Table("users").
 		Select("id, username, created_at").
+		Where("deleted_at IS NULL").
 		Order("created_at DESC, id DESC").
 		Limit(limit).
 		Scan(&users).Error; err != nil {

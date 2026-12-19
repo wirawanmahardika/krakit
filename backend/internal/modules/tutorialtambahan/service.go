@@ -2,6 +2,8 @@ package tutorialtambahan
 
 import (
 	"errors"
+	"net/url"
+	"strings"
 
 	"github.com/gofiber/fiber/v3"
 	"gorm.io/gorm"
@@ -9,7 +11,7 @@ import (
 
 type Service interface {
 	CreateOne(item *TutorialTambahan) error
-	GetMany(tutorialID int) ([]TutorialTambahan, error)
+	GetMany(userID uint, tutorialID int, role string) ([]TutorialTambahan, error)
 	AdminGetOne(id int) (*TutorialTambahan, error)
 	AdminGetMany() ([]TutorialTambahan, error)
 	Delete(id int) error
@@ -25,11 +27,31 @@ func NewService(repo Repository) Service {
 }
 
 func (s *service) CreateOne(item *TutorialTambahan) error {
+	item.Name = strings.TrimSpace(item.Name)
+	if item.Name == "" || item.IdTutorial == 0 {
+		return fiber.NewError(fiber.StatusBadRequest, "name dan id_tutorial wajib diisi")
+	}
+
+	cleanLink, err := validateSafeHTTPURL(item.Link)
+	if err != nil {
+		return err
+	}
+	item.Link = cleanLink
+
 	return s.repo.Create(item)
 }
 
-func (s *service) GetMany(tutorialID int) ([]TutorialTambahan, error) {
-	items, err := s.repo.FindByTutorialID(tutorialID)
+func (s *service) GetMany(userID uint, tutorialID int, role string) ([]TutorialTambahan, error) {
+	var (
+		items []TutorialTambahan
+		err   error
+	)
+
+	if role == "admin" {
+		items, err = s.repo.FindByTutorialID(tutorialID)
+	} else {
+		items, err = s.repo.FindByUserAndTutorialID(userID, tutorialID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -67,13 +89,51 @@ func (s *service) AdminGetMany() ([]TutorialTambahan, error) {
 }
 
 func (s *service) Delete(id int) error {
-	return s.repo.Delete(id)
+	err := s.repo.Delete(id)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return fiber.NewError(fiber.StatusNotFound, "Tutorial tambahan tidak ditemukan")
+	}
+	return err
 }
 
 func (s *service) Update(id uint, req *UpdateTutorialTambahanRequest) error {
-	fields := req.ToFields()
+	fields := make(map[string]any, 2)
+	if req.Name != nil {
+		trimmed := strings.TrimSpace(*req.Name)
+		if trimmed == "" {
+			return fiber.NewError(fiber.StatusBadRequest, "name tidak boleh kosong")
+		}
+		fields["name"] = trimmed
+	}
+	if req.Link != nil {
+		cleanLink, err := validateSafeHTTPURL(*req.Link)
+		if err != nil {
+			return err
+		}
+		fields["link"] = cleanLink
+	}
 	if len(fields) == 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "tidak ada field yang diupdate")
 	}
-	return s.repo.Update(id, fields)
+	err := s.repo.Update(id, fields)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return fiber.NewError(fiber.StatusNotFound, "Tutorial tambahan tidak ditemukan")
+	}
+	return err
+}
+
+func validateSafeHTTPURL(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", fiber.NewError(fiber.StatusBadRequest, "link wajib diisi")
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Host == "" {
+		return "", fiber.NewError(fiber.StatusBadRequest, "link harus berupa URL http:// atau https:// yang valid")
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	if scheme != "http" && scheme != "https" {
+		return "", fiber.NewError(fiber.StatusBadRequest, "link harus menggunakan protokol http:// atau https://")
+	}
+	return trimmed, nil
 }

@@ -9,8 +9,15 @@ import (
 	"krakit-backend/internal/platform/token"
 
 	"github.com/gofiber/fiber/v3"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
+
+// dummyBcryptHash is used when a username is not found so login latency remains
+// consistent and does not leak account existence via timing side-channels.
+var dummyBcryptHash = []byte("$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy")
+
+const invalidCredentialsMsg = "username atau password salah"
 
 type Service interface {
 	Login(req *LoginRequest) (*TokenPair, error)
@@ -23,6 +30,7 @@ type Config struct {
 	AdminPassword  string
 	CookieSecure   bool
 	CookieSameSite string
+	AllowedOrigins []string
 }
 
 type service struct {
@@ -46,23 +54,24 @@ func (s *service) Login(req *LoginRequest) (*TokenPair, error) {
 
 	if s.cfg.AdminUser != "" && s.cfg.AdminPassword != "" &&
 		constantTimeEqual(req.Username, s.cfg.AdminUser) &&
-		constantTimeEqual(req.Password, s.cfg.AdminPassword) {
+		verifyAdminPassword(s.cfg.AdminPassword, req.Password) {
 		return s.issueTokenPair(0, req.Username, "admin")
 	}
 
 	userFromDB, err := s.repo.FindByUsername(req.Username)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, fiber.NewError(fiber.StatusUnauthorized, "akun anda tidak terdaftar")
+			_ = bcrypt.CompareHashAndPassword(dummyBcryptHash, []byte(req.Password))
+			return nil, fiber.NewError(fiber.StatusUnauthorized, invalidCredentialsMsg)
 		}
 		return nil, err
 	}
 
-	if constantTimeEqual(userFromDB.Password, req.Password) {
-		return s.issueTokenPair(userFromDB.ID, userFromDB.Username, "client")
+	if err := bcrypt.CompareHashAndPassword([]byte(userFromDB.Password), []byte(req.Password)); err != nil {
+		return nil, fiber.NewError(fiber.StatusUnauthorized, invalidCredentialsMsg)
 	}
 
-	return nil, fiber.NewError(fiber.StatusUnauthorized, "password salah")
+	return s.issueTokenPair(userFromDB.ID, userFromDB.Username, "client")
 }
 
 func (s *service) Refresh(rawRefreshToken string) (*TokenPair, error) {
@@ -97,6 +106,18 @@ func (s *service) Refresh(rawRefreshToken string) (*TokenPair, error) {
 	if stored.JTI != claims.ID || stored.FamilyID != claims.FamilyID {
 		_ = s.repo.RevokeTokenFamily(stored.FamilyID)
 		return nil, fiber.NewError(fiber.StatusUnauthorized, "refresh token tidak cocok")
+	}
+
+	// Ensure deleted client accounts cannot keep minting access tokens.
+	if stored.Role == "client" && stored.UserID > 0 {
+		exists, err := s.repo.UserExists(stored.UserID)
+		if err != nil {
+			return nil, err
+		}
+		if !exists {
+			_ = s.repo.RevokeTokenFamily(stored.FamilyID)
+			return nil, fiber.NewError(fiber.StatusUnauthorized, "akun tidak ditemukan, silakan login ulang")
+		}
 	}
 
 	accessToken, _, err := s.tokens.GenerateAccessToken(stored.UserID, stored.Username, stored.Role)
@@ -178,6 +199,13 @@ func (s *service) issueTokenPair(userID uint, username, role string) (*TokenPair
 		Role:         role,
 		ExpiresIn:    int64(s.tokens.AccessTTL().Seconds()),
 	}, nil
+}
+
+func verifyAdminPassword(configured, provided string) bool {
+	if strings.HasPrefix(configured, "$2a$") || strings.HasPrefix(configured, "$2b$") || strings.HasPrefix(configured, "$2y$") {
+		return bcrypt.CompareHashAndPassword([]byte(configured), []byte(provided)) == nil
+	}
+	return constantTimeEqual(configured, provided)
 }
 
 func constantTimeEqual(a, b string) bool {

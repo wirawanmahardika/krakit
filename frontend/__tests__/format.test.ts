@@ -4,6 +4,7 @@ import {
   formatDateTime,
   formatFileSize,
   formatHostname,
+  toSafeExternalUrl,
 } from "@/lib/format";
 
 describe("format utilities", () => {
@@ -29,5 +30,17 @@ describe("format utilities", () => {
     expect(formatFileSize(512)).toBe("512 B");
     expect(formatFileSize(2048)).toBe("2.0 KB");
     expect(formatFileSize(5 * 1024 * 1024)).toBe("5.0 MB");
+  });
+
+  it("allows only http/https URLs in toSafeExternalUrl", () => {
+    expect(toSafeExternalUrl("https://go.dev/doc/")).toBe("https://go.dev/doc/");
+    expect(toSafeExternalUrl("http://example.com/path")).toBe(
+      "http://example.com/path"
+    );
+    expect(toSafeExternalUrl("javascript:alert(1)")).toBe(null);
+    expect(toSafeExternalUrl("data:text/html,<script>alert(1)</script>")).toBe(
+      null
+    );
+    expect(toSafeExternalUrl("not-a-url")).toBe(null);
   });
 });

@@ -15,12 +15,12 @@ func NewHandler(service Service) *Handler {
 }
 
 func (h *Handler) CreateUser(c fiber.Ctx) error {
-	u := new(User)
-	if err := c.Bind().Body(u); err != nil {
+	req := new(CreateUserRequest)
+	if err := c.Bind().Body(req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "body pada permintaan tidak dapat diparsing")
 	}
 
-	if err := h.service.CreateUser(u); err != nil {
+	if err := h.service.CreateUser(req); err != nil {
 		return err
 	}
 

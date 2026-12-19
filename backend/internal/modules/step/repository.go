@@ -43,8 +43,8 @@ func (r *gormRepository) FindByUserAndID(userID uint, id int) (*Step, error) {
 func (r *gormRepository) FindByUser(userID uint) ([]Step, error) {
 	steps := []Step{}
 	if err := r.db.
-		Joins("JOIN users ON users.id = steps.id_user").
-		Where("users.id = ?", userID).
+		Where("id_user = ?", userID).
+		Order("created_at ASC, id ASC").
 		Find(&steps).Error; err != nil {
 		return nil, err
 	}
@@ -64,9 +64,23 @@ func (r *gormRepository) FindAll(withUser bool) ([]Step, error) {
 }
 
 func (r *gormRepository) Delete(id int) error {
-	return r.db.Delete(&Step{}, id).Error
+	res := r.db.Delete(&Step{}, id)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }
 
 func (r *gormRepository) Update(id uint, fields map[string]any) error {
-	return r.db.Model(&Step{ID: id}).Updates(fields).Error
+	res := r.db.Model(&Step{ID: id}).Updates(fields)
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
 }

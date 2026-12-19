@@ -1,8 +1,8 @@
 "use client";
 
-import { Eye, EyeOff, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { Pencil, Plus, Search, Trash2, Users } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useReducer, useState } from "react";
 import ModalConfirmation, { openModal } from "@/components/admin/Modal";
 import { adminApi, getErrorMessage } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -19,8 +19,8 @@ export default function UserInfoPage() {
   const [users, dispatch] = useReducer(listReducer<UserType>, []);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [selectedId, setSelectedId] = useState(0);
-  const [revealedIds, setRevealedIds] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
     const controller = new AbortController();
@@ -38,14 +38,10 @@ export default function UserInfoPage() {
   }, []);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     if (!q) return users;
     return users.filter((u) => u.username.toLowerCase().includes(q));
-  }, [users, query]);
-
-  const toggleReveal = (id: number) => {
-    setRevealedIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  }, [users, deferredQuery]);
 
   const handleDelete = async () => {
     if (!selectedId) return;
@@ -117,71 +113,44 @@ export default function UserInfoPage() {
                   <tr>
                     <th className="w-12">#</th>
                     <th>Username</th>
-                    <th>Password</th>
                     <th>Dibuat Pada</th>
                     <th className="text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.map((user, i) => {
-                    const isVisible = Boolean(revealedIds[user.id]);
-                    return (
-                      <tr key={user.id} className="hover:bg-base-300/40">
-                        <th className="font-mono text-xs text-base-content/60">
-                          {i + 1}
-                        </th>
-                        <td className="font-semibold">{user.username}</td>
-                        <td>
-                          <div className="flex items-center gap-2 font-mono text-xs">
-                            <span>
-                              {isVisible ? user.password : "••••••••"}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => toggleReveal(user.id)}
-                              className="btn btn-ghost btn-xs btn-circle"
-                              aria-label={
-                                isVisible
-                                  ? "Sembunyikan password"
-                                  : "Tampilkan password"
-                              }
-                            >
-                              {isVisible ? (
-                                <EyeOff className="size-3.5" />
-                              ) : (
-                                <Eye className="size-3.5" />
-                              )}
-                            </button>
-                          </div>
-                        </td>
-                        <td className="text-xs text-base-content/70">
-                          {formatDateTime(user.created_at)}
-                        </td>
-                        <td>
-                          <div className="flex items-center justify-end gap-1.5">
-                            <Link
-                              href={`/admin/user/update/${user.id}`}
-                              className="btn btn-ghost btn-xs gap-1"
-                            >
-                              <Pencil className="size-3.5" />
-                              Edit
-                            </Link>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedId(user.id);
-                                openModal("delete-user-modal");
-                              }}
-                              className="btn btn-ghost btn-xs text-error gap-1"
-                            >
-                              <Trash2 className="size-3.5" />
-                              Hapus
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                  {filtered.map((user, i) => (
+                    <tr key={user.id} className="hover:bg-base-300/40">
+                      <th className="font-mono text-xs text-base-content/60">
+                        {i + 1}
+                      </th>
+                      <td className="font-semibold">{user.username}</td>
+                      <td className="text-xs text-base-content/70">
+                        {formatDateTime(user.created_at)}
+                      </td>
+                      <td>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Link
+                            href={`/admin/user/update/${user.id}`}
+                            className="btn btn-ghost btn-xs gap-1"
+                          >
+                            <Pencil className="size-3.5" />
+                            Edit
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedId(user.id);
+                              openModal("delete-user-modal");
+                            }}
+                            className="btn btn-ghost btn-xs text-error gap-1"
+                          >
+                            <Trash2 className="size-3.5" />
+                            Hapus
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

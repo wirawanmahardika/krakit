@@ -9,10 +9,10 @@ import {
   Trash2,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useReducer, useState } from "react";
 import ModalConfirmation, { openModal } from "@/components/admin/Modal";
 import { adminApi, getErrorMessage } from "@/lib/api";
-import { formatHostname } from "@/lib/format";
+import { formatHostname, toSafeExternalUrl } from "@/lib/format";
 import {
   errorToast,
   loadingErrorToast,
@@ -29,6 +29,7 @@ export default function TutorialTambahanInfoPage() {
   );
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [selectedId, setSelectedId] = useState(0);
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export default function TutorialTambahanInfoPage() {
   }, []);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = deferredQuery.trim().toLowerCase();
     if (!q) return resources;
     return resources.filter(
       (r) =>
@@ -55,7 +56,7 @@ export default function TutorialTambahanInfoPage() {
         r.link.toLowerCase().includes(q) ||
         (r.tutorial?.name || "").toLowerCase().includes(q)
     );
-  }, [resources, query]);
+  }, [resources, deferredQuery]);
 
   const handleDelete = async () => {
     if (!selectedId) return;
@@ -150,15 +151,27 @@ export default function TutorialTambahanInfoPage() {
                       </td>
                       <td className="font-semibold">{item.name}</td>
                       <td>
-                        <a
-                          href={item.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="link link-primary inline-flex items-center gap-1 text-xs font-mono"
-                        >
-                          {formatHostname(item.link)}
-                          <ExternalLink className="size-3" />
-                        </a>
+                        {(() => {
+                          const safeHref = toSafeExternalUrl(item.link);
+                          if (!safeHref) {
+                            return (
+                              <span className="text-xs text-error font-mono">
+                                URL tidak valid
+                              </span>
+                            );
+                          }
+                          return (
+                            <a
+                              href={safeHref}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="link link-primary inline-flex items-center gap-1 text-xs font-mono"
+                            >
+                              {formatHostname(safeHref)}
+                              <ExternalLink className="size-3" />
+                            </a>
+                          );
+                        })()}
                       </td>
                       <td>
                         <div className="flex items-center justify-end gap-1.5">

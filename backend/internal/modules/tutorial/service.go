@@ -7,23 +7,33 @@ import (
 	"log"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"krakit-backend/internal/platform/storage"
 
 	"github.com/gofiber/fiber/v3"
+	"golang.org/x/sync/errgroup"
 	"gorm.io/gorm"
 )
 
+const presignConcurrencyLimit = 8
+
 var nonAlnumSlug = regexp.MustCompile(`[^a-z0-9]+`)
+
+type MediaUpload struct {
+	Data []byte
+	Ext  string
+}
 
 type Service interface {
 	GetOne(ctx context.Context, userID uint, tutorialID int, role string) (*Tutorial, error)
 	GetMany(ctx context.Context, userID uint, stepID int) ([]Tutorial, error)
 	AdminGetMany() ([]Tutorial, error)
-	CreateOne(ctx context.Context, tutorial *Tutorial, thumbnail, video []byte) error
+	CreateOne(ctx context.Context, tutorial *Tutorial, thumbnail, video *MediaUpload) error
 	Delete(ctx context.Context, tutorialID int) error
-	Update(ctx context.Context, tutorialID int, tutorial *Tutorial, thumbnail, video []byte) error
+	Update(ctx context.Context, tutorialID int, tutorial *Tutorial, thumbnail, video *MediaUpload) error
 }
 
 type service struct {
@@ -58,13 +68,19 @@ func (s *service) GetOne(ctx context.Context, userID uint, tutorialID int, role 
 		return nil, err
 	}
 
-	urlThumbnail, err := s.storage.GetPresignedUrl(ctx, t.Thumbnail, time.Minute*5)
-	if err != nil {
-		return nil, err
-	}
-
-	urlVideo, err := s.storage.GetPresignedUrl(ctx, t.Video, time.Minute*5)
-	if err != nil {
+	var urlThumbnail, urlVideo string
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		var signErr error
+		urlThumbnail, signErr = s.storage.GetPresignedUrl(gctx, t.Thumbnail, 5*time.Minute)
+		return signErr
+	})
+	g.Go(func() error {
+		var signErr error
+		urlVideo, signErr = s.storage.GetPresignedUrl(gctx, t.Video, 5*time.Minute)
+		return signErr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
@@ -84,11 +100,22 @@ func (s *service) GetMany(ctx context.Context, userID uint, stepID int) ([]Tutor
 		return tutorials, fiber.NewError(fiber.StatusNotFound, "Tutorial tidak ditemukan")
 	}
 
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(presignConcurrencyLimit)
 	for i := range tutorials {
-		tutorials[i].Thumbnail, err = s.storage.GetPresignedUrl(ctx, tutorials[i].Thumbnail, time.Minute*5)
-		if err != nil {
-			return nil, err
-		}
+		idx := i
+		key := tutorials[i].Thumbnail
+		g.Go(func() error {
+			signed, signErr := s.storage.GetPresignedUrl(gctx, key, 5*time.Minute)
+			if signErr != nil {
+				return signErr
+			}
+			tutorials[idx].Thumbnail = signed
+			return nil
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
 	}
 
 	return tutorials, nil
@@ -105,24 +132,50 @@ func (s *service) AdminGetMany() ([]Tutorial, error) {
 	return tutorials, nil
 }
 
-func (s *service) CreateOne(ctx context.Context, tutorial *Tutorial, thumbnail, video []byte) error {
-	thumbnailKey := buildMediaKey("thumbnail", tutorial.Name, ".png")
-	videoKey := buildMediaKey("video", tutorial.Name, ".mp4")
-
-	if err := s.storage.Upload(ctx, thumbnailKey, thumbnail); err != nil {
-		return err
+func (s *service) CreateOne(ctx context.Context, tutorial *Tutorial, thumbnail, video *MediaUpload) error {
+	tutorial.Name = strings.TrimSpace(tutorial.Name)
+	if tutorial.Name == "" || tutorial.IdStep == 0 {
+		return fiber.NewError(fiber.StatusBadRequest, "name dan id_step wajib diisi")
+	}
+	if thumbnail == nil || video == nil {
+		return fiber.NewError(fiber.StatusBadRequest, "thumbnail dan video wajib diunggah")
 	}
 
-	if err := s.storage.Upload(ctx, videoKey, video); err != nil {
-		_ = s.storage.Delete(ctx, thumbnailKey)
+	thumbnailKey := buildMediaKey("thumbnail", tutorial.Name, normalizeExt(thumbnail.Ext, ".png"))
+	videoKey := buildMediaKey("video", tutorial.Name, normalizeExt(video.Ext, ".mp4"))
+
+	var thumbUploaded, videoUploaded atomic.Bool
+	g, gctx := errgroup.WithContext(ctx)
+	g.Go(func() error {
+		if err := s.storage.Upload(gctx, thumbnailKey, thumbnail.Data); err != nil {
+			return err
+		}
+		thumbUploaded.Store(true)
+		return nil
+	})
+	g.Go(func() error {
+		if err := s.storage.Upload(gctx, videoKey, video.Data); err != nil {
+			return err
+		}
+		videoUploaded.Store(true)
+		return nil
+	})
+
+	if err := g.Wait(); err != nil {
+		cleanupCtx := context.WithoutCancel(ctx)
+		if thumbUploaded.Load() {
+			_ = s.storage.Delete(cleanupCtx, thumbnailKey)
+		}
+		if videoUploaded.Load() {
+			_ = s.storage.Delete(cleanupCtx, videoKey)
+		}
 		return err
 	}
 
 	tutorial.Thumbnail = thumbnailKey
 	tutorial.Video = videoKey
 	if err := s.repo.Create(tutorial); err != nil {
-		_ = s.storage.Delete(ctx, thumbnailKey)
-		_ = s.storage.Delete(ctx, videoKey)
+		s.deleteKeysParallel(context.WithoutCancel(ctx), thumbnailKey, videoKey)
 		return err
 	}
 
@@ -142,22 +195,11 @@ func (s *service) Delete(ctx context.Context, tutorialID int) error {
 		return err
 	}
 
-	if t.Video != "" {
-		if err := s.storage.Delete(ctx, t.Video); err != nil {
-			log.Printf("warning: failed to delete video %q from storage: %v", t.Video, err)
-		}
-	}
-
-	if t.Thumbnail != "" {
-		if err := s.storage.Delete(ctx, t.Thumbnail); err != nil {
-			log.Printf("warning: failed to delete thumbnail %q from storage: %v", t.Thumbnail, err)
-		}
-	}
-
+	s.deleteKeysParallel(ctx, t.Video, t.Thumbnail)
 	return nil
 }
 
-func (s *service) Update(ctx context.Context, tutorialID int, tutorial *Tutorial, thumbnail, video []byte) error {
+func (s *service) Update(ctx context.Context, tutorialID int, tutorial *Tutorial, thumbnail, video *MediaUpload) error {
 	existing, err := s.repo.FindMediaByID(tutorialID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -171,50 +213,94 @@ func (s *service) Update(ctx context.Context, tutorialID int, tutorial *Tutorial
 		mediaBaseName = existing.Name
 	}
 
-	var uploadedThumbnail, uploadedVideo string
+	var (
+		uploadedThumbnail string
+		uploadedVideo     string
+		thumbUploaded     atomic.Bool
+		videoUploaded     atomic.Bool
+	)
 
+	g, gctx := errgroup.WithContext(ctx)
 	if thumbnail != nil {
-		uploadedThumbnail = buildMediaKey("thumbnail", mediaBaseName, ".png")
-		if err := s.storage.Upload(ctx, uploadedThumbnail, thumbnail); err != nil {
-			return err
-		}
-		tutorial.Thumbnail = uploadedThumbnail
-	}
-
-	if video != nil {
-		uploadedVideo = buildMediaKey("video", mediaBaseName, ".mp4")
-		if err := s.storage.Upload(ctx, uploadedVideo, video); err != nil {
-			if uploadedThumbnail != "" {
-				_ = s.storage.Delete(ctx, uploadedThumbnail)
+		uploadedThumbnail = buildMediaKey("thumbnail", mediaBaseName, normalizeExt(thumbnail.Ext, ".png"))
+		g.Go(func() error {
+			if err := s.storage.Upload(gctx, uploadedThumbnail, thumbnail.Data); err != nil {
+				return err
 			}
-			return err
-		}
-		tutorial.Video = uploadedVideo
+			thumbUploaded.Store(true)
+			return nil
+		})
+	}
+	if video != nil {
+		uploadedVideo = buildMediaKey("video", mediaBaseName, normalizeExt(video.Ext, ".mp4"))
+		g.Go(func() error {
+			if err := s.storage.Upload(gctx, uploadedVideo, video.Data); err != nil {
+				return err
+			}
+			videoUploaded.Store(true)
+			return nil
+		})
 	}
 
-	if err := s.repo.Update(tutorialID, tutorial); err != nil {
-		if uploadedThumbnail != "" {
-			_ = s.storage.Delete(ctx, uploadedThumbnail)
+	if err := g.Wait(); err != nil {
+		cleanupCtx := context.WithoutCancel(ctx)
+		if thumbUploaded.Load() {
+			_ = s.storage.Delete(cleanupCtx, uploadedThumbnail)
 		}
-		if uploadedVideo != "" {
-			_ = s.storage.Delete(ctx, uploadedVideo)
+		if videoUploaded.Load() {
+			_ = s.storage.Delete(cleanupCtx, uploadedVideo)
 		}
 		return err
 	}
 
-	if uploadedThumbnail != "" && existing.Thumbnail != "" && existing.Thumbnail != uploadedThumbnail {
-		if err := s.storage.Delete(ctx, existing.Thumbnail); err != nil {
-			log.Printf("warning: failed to delete old thumbnail %q: %v", existing.Thumbnail, err)
-		}
+	if uploadedThumbnail != "" {
+		tutorial.Thumbnail = uploadedThumbnail
+	}
+	if uploadedVideo != "" {
+		tutorial.Video = uploadedVideo
 	}
 
-	if uploadedVideo != "" && existing.Video != "" && existing.Video != uploadedVideo {
-		if err := s.storage.Delete(ctx, existing.Video); err != nil {
-			log.Printf("warning: failed to delete old video %q: %v", existing.Video, err)
-		}
+	if err := s.repo.Update(tutorialID, tutorial); err != nil {
+		s.deleteKeysParallel(context.WithoutCancel(ctx), uploadedThumbnail, uploadedVideo)
+		return err
 	}
+
+	var toDelete []string
+	if uploadedThumbnail != "" && existing.Thumbnail != "" && existing.Thumbnail != uploadedThumbnail {
+		toDelete = append(toDelete, existing.Thumbnail)
+	}
+	if uploadedVideo != "" && existing.Video != "" && existing.Video != uploadedVideo {
+		toDelete = append(toDelete, existing.Video)
+	}
+	s.deleteKeysParallel(ctx, toDelete...)
 
 	return nil
+}
+
+func (s *service) deleteKeysParallel(ctx context.Context, keys ...string) {
+	var wg sync.WaitGroup
+	for _, key := range keys {
+		if key == "" {
+			continue
+		}
+		k := key
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := s.storage.Delete(ctx, k); err != nil {
+				log.Printf("warning: failed to delete media %q from storage: %v", k, err)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func normalizeExt(ext, fallback string) string {
+	trimmed := strings.TrimSpace(ext)
+	if trimmed == "" {
+		return fallback
+	}
+	return trimmed
 }
 
 // buildMediaKey produces a sanitized, collision-resistant storage key that fits within VARCHAR(100).

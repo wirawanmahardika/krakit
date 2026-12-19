@@ -31,3 +31,15 @@ type Tutorial struct {
 func (Tutorial) TableName() string {
 	return "tutorials"
 }
+
+type CreateTutorialRequest struct {
+	IdStep      uint   `json:"id_step" form:"id_step"`
+	Name        string `json:"name" form:"name"`
+	Description string `json:"description" form:"description"`
+}
+
+type UpdateTutorialRequest struct {
+	IdStep      uint   `json:"id_step" form:"id_step"`
+	Name        string `json:"name" form:"name"`
+	Description string `json:"description" form:"description"`
+}

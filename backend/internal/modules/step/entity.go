@@ -5,7 +5,6 @@ import "time"
 type UserSummary struct {
 	ID        uint      `json:"id" gorm:"primarykey"`
 	Username  string    `json:"username"`
-	Password  string    `json:"password"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
@@ -27,6 +26,12 @@ type Step struct {
 
 func (Step) TableName() string {
 	return "steps"
+}
+
+type CreateStepRequest struct {
+	IdUser uint   `json:"id_user"`
+	Name   string `json:"name"`
+	Status bool   `json:"status"`
 }
 
 type UpdateStepRequest struct {

@@ -13,7 +13,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { getErrorMessage, learningApi } from "@/lib/api";
-import { formatDate, formatHostname } from "@/lib/format";
+import { formatDate, formatHostname, toSafeExternalUrl } from "@/lib/format";
 import { errorToast } from "@/lib/toast";
 import type { StepType } from "@/types/step";
 import type { TutorialType } from "@/types/tutorial";
@@ -219,25 +219,29 @@ export default function WatchPage() {
                 </div>
               ) : resources.length > 0 ? (
                 <div className="grid sm:grid-cols-2 gap-3">
-                  {resources.map((res) => (
-                    <a
-                      key={res.id}
-                      href={res.link}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-base-100 border border-base-300 hover:border-accent transition-colors group"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-semibold text-sm truncate group-hover:text-accent transition-colors">
-                          {res.name}
-                        </p>
-                        <p className="text-xs text-base-content/60 font-mono truncate">
-                          {formatHostname(res.link)}
-                        </p>
-                      </div>
-                      <ExternalLink className="size-4 text-base-content/50 group-hover:text-accent shrink-0" />
-                    </a>
-                  ))}
+                  {resources.map((res) => {
+                    const safeHref = toSafeExternalUrl(res.link);
+                    if (!safeHref) return null;
+                    return (
+                      <a
+                        key={res.id}
+                        href={safeHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-base-100 border border-base-300 hover:border-accent transition-colors group"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-semibold text-sm truncate group-hover:text-accent transition-colors">
+                            {res.name}
+                          </p>
+                          <p className="text-xs text-base-content/60 font-mono truncate">
+                            {formatHostname(safeHref)}
+                          </p>
+                        </div>
+                        <ExternalLink className="size-4 text-base-content/50 group-hover:text-accent shrink-0" />
+                      </a>
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="p-6 rounded-xl bg-base-100/70 border border-dashed border-base-300 text-center text-sm text-base-content/60">
@@ -288,6 +292,8 @@ export default function WatchPage() {
                               <img
                                 src={item.thumbnail}
                                 alt={item.name}
+                                loading="lazy"
+                                decoding="async"
                                 className="w-full h-full object-cover"
                               />
                             )}

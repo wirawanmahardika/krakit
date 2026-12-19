@@ -17,12 +17,12 @@ func NewHandler(service Service) *Handler {
 }
 
 func (h *Handler) CreateOne(c fiber.Ctx) error {
-	s := new(Step)
-	if err := c.Bind().Body(s); err != nil {
+	req := new(CreateStepRequest)
+	if err := c.Bind().Body(req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "body pada permintaan tidak valid")
 	}
 
-	if err := h.service.CreateOne(s); err != nil {
+	if err := h.service.CreateOne(req); err != nil {
 		return err
 	}
 

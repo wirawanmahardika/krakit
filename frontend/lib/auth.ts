@@ -1,8 +1,41 @@
 export const SESSION_ROLE_COOKIE = "krakit_role";
 
-const TOKEN_STORAGE_KEY = "token";
+const LEGACY_TOKEN_STORAGE_KEY = "token";
 const ROLE_STORAGE_KEY = "role";
 const SESSION_COOKIE_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+
+// Keep short-lived access tokens strictly in memory rather than localStorage
+// to reduce XSS token exfiltration risk. Page reloads transparently re-mint
+// access tokens via the HttpOnly refresh cookie.
+let inMemoryAccessToken: string | null = null;
+
+function safeLocalStorageGet(key: string): string | null {
+  try {
+    return typeof window !== "undefined" ? window.localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+}
+
+function safeLocalStorageSet(key: string, value: string): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(key, value);
+    }
+  } catch {
+    // Ignore storage quota / privacy-mode errors.
+  }
+}
+
+function safeLocalStorageRemove(key: string): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
 
 function setRoleCookie(role: string) {
   if (typeof document === "undefined") return;
@@ -20,25 +53,26 @@ function clearRoleCookie() {
 
 export function getAccessToken(): string | null {
   if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_STORAGE_KEY);
+  return inMemoryAccessToken;
 }
 
 export function getRole(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(ROLE_STORAGE_KEY);
+  return safeLocalStorageGet(ROLE_STORAGE_KEY);
 }
 
 export function setSession(token: string, role?: string): void {
   if (typeof window === "undefined") return;
-  localStorage.setItem(TOKEN_STORAGE_KEY, token);
-  const resolvedRole = role || localStorage.getItem(ROLE_STORAGE_KEY) || "user";
-  localStorage.setItem(ROLE_STORAGE_KEY, resolvedRole);
+  inMemoryAccessToken = token;
+  safeLocalStorageRemove(LEGACY_TOKEN_STORAGE_KEY);
+  const resolvedRole = role || safeLocalStorageGet(ROLE_STORAGE_KEY) || "user";
+  safeLocalStorageSet(ROLE_STORAGE_KEY, resolvedRole);
   setRoleCookie(resolvedRole);
 }
 
 export function clearSession(): void {
+  inMemoryAccessToken = null;
   if (typeof window === "undefined") return;
-  localStorage.removeItem(TOKEN_STORAGE_KEY);
-  localStorage.removeItem(ROLE_STORAGE_KEY);
+  safeLocalStorageRemove(LEGACY_TOKEN_STORAGE_KEY);
+  safeLocalStorageRemove(ROLE_STORAGE_KEY);
   clearRoleCookie();
 }

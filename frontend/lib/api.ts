@@ -54,7 +54,17 @@ export type LoginResponse = {
 
 let refreshPromise: Promise<string> | null = null;
 
+const OVERVIEW_CACHE_TTL_MS = 60_000;
+let overviewCache: { data: LearningOverview; expiresAt: number } | null = null;
+let overviewInFlight: Promise<LearningOverview> | null = null;
+
+export function invalidateLearningCache(): void {
+  overviewCache = null;
+  overviewInFlight = null;
+}
+
 function clearSessionAndRedirect(redirectPath: string) {
+  invalidateLearningCache();
   if (typeof window !== "undefined") {
     clearSession();
     window.location.href = redirectPath;
@@ -130,9 +140,18 @@ export async function apiFetch<T>(
 ): Promise<T> {
   const { auth = "none", body, headers: inputHeaders, ...rest } = options;
   const headers = new Headers(inputHeaders);
+  const loginPath = auth === "admin" ? "/admin/login" : "/login";
 
   if (auth !== "none") {
-    const token = getAccessToken();
+    let token = getAccessToken();
+    if (!token && !hasRetried) {
+      try {
+        token = await refreshAccessToken();
+      } catch {
+        clearSessionAndRedirect(loginPath);
+        throw new ApiError(401, "Sesi berakhir, silakan login ulang");
+      }
+    }
     if (token) {
       headers.set("Authorization", `Bearer ${token}`);
     }
@@ -154,8 +173,6 @@ export async function apiFetch<T>(
     body: preparedBody,
     credentials: "include",
   });
-
-  const loginPath = auth === "admin" ? "/admin/login" : "/login";
 
   if (response.status === 403 && auth === "admin") {
     clearSessionAndRedirect(loginPath);
@@ -207,6 +224,7 @@ export async function logoutSession(): Promise<void> {
   } catch {
     // Always clear local session even if backend is unreachable.
   } finally {
+    invalidateLearningCache();
     clearSession();
   }
 }
@@ -220,11 +238,46 @@ export const authApi = {
 };
 
 export const learningApi = {
-  getOverview: (signal?: AbortSignal) =>
-    apiFetch<ApiEnvelope<LearningOverview>>("/learning/overview", {
-      auth: "user",
-      signal,
-    }).then((res) => res.data),
+  getOverview: async (signal?: AbortSignal): Promise<LearningOverview> => {
+    if (overviewCache && Date.now() < overviewCache.expiresAt) {
+      return overviewCache.data;
+    }
+    if (!overviewInFlight) {
+      overviewInFlight = apiFetch<ApiEnvelope<LearningOverview>>(
+        "/learning/overview",
+        { auth: "user" }
+      )
+        .then((res) => {
+          overviewCache = {
+            data: res.data,
+            expiresAt: Date.now() + OVERVIEW_CACHE_TTL_MS,
+          };
+          return res.data;
+        })
+        .finally(() => {
+          overviewInFlight = null;
+        });
+    }
+    if (!signal) {
+      return overviewInFlight;
+    }
+    if (signal.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+    return new Promise<LearningOverview>((resolve, reject) => {
+      const onAbort = () => reject(new DOMException("Aborted", "AbortError"));
+      signal.addEventListener("abort", onAbort, { once: true });
+      overviewInFlight!
+        .then((data) => {
+          signal.removeEventListener("abort", onAbort);
+          resolve(data);
+        })
+        .catch((err) => {
+          signal.removeEventListener("abort", onAbort);
+          reject(err);
+        });
+    });
+  },
 
   getStep: (idStep: string | number, signal?: AbortSignal) =>
     apiFetch<ApiEnvelope<StepType>>(`/step/${idStep}`, {
@@ -304,7 +357,7 @@ export const adminApi = {
     }),
   updateUser: (
     id: string | number,
-    payload: { username: string; password: string }
+    payload: { username: string; password?: string }
   ) =>
     apiFetch<string>(`/admin/user/update/${id}`, {
       method: "PATCH",

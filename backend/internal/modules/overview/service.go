@@ -5,7 +5,11 @@ import (
 	"time"
 
 	"krakit-backend/internal/platform/storage"
+
+	"golang.org/x/sync/errgroup"
 )
+
+const presignConcurrencyLimit = 8
 
 type Service interface {
 	GetLearningOverview(ctx context.Context, user UserProfile) (*LearningOverview, error)
@@ -49,22 +53,51 @@ func (s *service) GetLearningOverview(ctx context.Context, user UserProfile) (*L
 		tutorialIDs = append(tutorialIDs, t.ID)
 	}
 
-	resourceCounts, err := s.repo.CountResourcesByTutorialIDs(tutorialIDs)
-	if err != nil {
+	// Count resources and presign thumbnail URLs concurrently.
+	resolvedThumbs := make([]string, len(tutorials))
+	for i, t := range tutorials {
+		resolvedThumbs[i] = t.Thumbnail
+	}
+
+	var resourceCounts map[uint]int
+	g, gctx := errgroup.WithContext(ctx)
+
+	g.Go(func() error {
+		var countErr error
+		resourceCounts, countErr = s.repo.CountResourcesByTutorialIDs(tutorialIDs)
+		return countErr
+	})
+
+	if s.storage != nil && len(tutorials) > 0 {
+		g.Go(func() error {
+			pg, pctx := errgroup.WithContext(gctx)
+			pg.SetLimit(presignConcurrencyLimit)
+			for i, t := range tutorials {
+				if t.Thumbnail == "" {
+					continue
+				}
+				idx := i
+				key := t.Thumbnail
+				pg.Go(func() error {
+					resolved, signErr := s.storage.GetPresignedUrl(pctx, key, 5*time.Minute)
+					if signErr != nil {
+						return signErr
+					}
+					resolvedThumbs[idx] = resolved
+					return nil
+				})
+			}
+			return pg.Wait()
+		})
+	}
+
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 
 	tutorialsByStep := make(map[uint][]LearningTutorialItem, len(steps))
 	totalResources := 0
-	for _, t := range tutorials {
-		thumbURL := t.Thumbnail
-		if s.storage != nil && thumbURL != "" {
-			resolved, err := s.storage.GetPresignedUrl(ctx, thumbURL, time.Minute*5)
-			if err != nil {
-				return nil, err
-			}
-			thumbURL = resolved
-		}
+	for i, t := range tutorials {
 		resCount := resourceCounts[t.ID]
 		totalResources += resCount
 
@@ -72,7 +105,7 @@ func (s *service) GetLearningOverview(ctx context.Context, user UserProfile) (*L
 			ID:             t.ID,
 			IdStep:         t.IdStep,
 			Name:           t.Name,
-			Thumbnail:      thumbURL,
+			Thumbnail:      resolvedThumbs[i],
 			Description:    t.Description,
 			ResourcesCount: resCount,
 			CreatedAt:      t.CreatedAt,
@@ -117,23 +150,36 @@ func (s *service) GetLearningOverview(ctx context.Context, user UserProfile) (*L
 }
 
 func (s *service) GetAdminDashboard() (*AdminDashboard, error) {
-	stats, err := s.repo.CountAdminStats()
-	if err != nil {
-		return nil, err
-	}
+	var (
+		stats           AdminStats
+		userProgress    []AdminUserProgress
+		recentSteps     []AdminRecentStep
+		recentTutorials []AdminRecentTutorial
+	)
 
-	userProgress, err := s.repo.FindUsersWithProgress(8)
-	if err != nil {
-		return nil, err
-	}
+	var g errgroup.Group
+	g.Go(func() error {
+		var err error
+		stats, err = s.repo.CountAdminStats()
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		userProgress, err = s.repo.FindUsersWithProgress(8)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		recentSteps, err = s.repo.FindRecentSteps(6)
+		return err
+	})
+	g.Go(func() error {
+		var err error
+		recentTutorials, err = s.repo.FindRecentTutorials(6)
+		return err
+	})
 
-	recentSteps, err := s.repo.FindRecentSteps(6)
-	if err != nil {
-		return nil, err
-	}
-
-	recentTutorials, err := s.repo.FindRecentTutorials(6)
-	if err != nil {
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
 

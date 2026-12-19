@@ -32,6 +32,12 @@ func (TutorialTambahan) TableName() string {
 	return "tutorial_tambahans"
 }
 
+type CreateTutorialTambahanRequest struct {
+	IdTutorial uint   `json:"id_tutorial"`
+	Name       string `json:"name"`
+	Link       string `json:"link"`
+}
+
 type UpdateTutorialTambahanRequest struct {
 	Name *string `json:"name"`
 	Link *string `json:"link"`

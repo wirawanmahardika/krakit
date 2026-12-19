@@ -1,6 +1,7 @@
 package tutorialtambahan
 
 import (
+	"krakit-backend/internal/server/middleware"
 	"krakit-backend/internal/server/request"
 
 	"github.com/gofiber/fiber/v3"
@@ -15,11 +16,16 @@ func NewHandler(service Service) *Handler {
 }
 
 func (h *Handler) CreateOne(c fiber.Ctx) error {
-	item := new(TutorialTambahan)
-	if err := c.Bind().Body(item); err != nil {
+	req := new(CreateTutorialTambahanRequest)
+	if err := c.Bind().Body(req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "body pada permintaan tidak valid")
 	}
 
+	item := &TutorialTambahan{
+		IdTutorial: req.IdTutorial,
+		Name:       req.Name,
+		Link:       req.Link,
+	}
 	if err := h.service.CreateOne(item); err != nil {
 		return err
 	}
@@ -33,7 +39,10 @@ func (h *Handler) GetMany(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "parameter url tidak valid")
 	}
 
-	items, err := h.service.GetMany(idTutorial)
+	userID := middleware.UserID(c)
+	role := middleware.Role(c)
+
+	items, err := h.service.GetMany(userID, idTutorial, role)
 	if err != nil {
 		return err
 	}

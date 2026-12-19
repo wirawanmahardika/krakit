@@ -66,8 +66,10 @@ export default function UserTambahPage() {
             <input
               name="password"
               type={showPassword ? "text" : "password"}
-              placeholder="Masukkan password awal"
-              autoComplete="off"
+              placeholder="Minimal 8 karakter"
+              minLength={8}
+              maxLength={72}
+              autoComplete="new-password"
               required
             />
             <button

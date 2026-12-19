@@ -111,4 +111,43 @@ func TestMiddlewareGuardsAndTokenSecurity(t *testing.T) {
 	if adminResp.StatusCode != http.StatusForbidden {
 		t.Fatalf("expected 403 on /admin/users with client token, got %d", adminResp.StatusCode)
 	}
+
+	// 5. Security headers (helmet) must be present
+	if adminResp.Header.Get("X-Content-Type-Options") != "nosniff" {
+		t.Fatalf("expected X-Content-Type-Options=nosniff, got %q", adminResp.Header.Get("X-Content-Type-Options"))
+	}
+	if adminResp.Header.Get("X-Frame-Options") != "DENY" {
+		t.Fatalf("expected X-Frame-Options=DENY, got %q", adminResp.Header.Get("X-Frame-Options"))
+	}
+
+	// 6. CSRF origin guard on cookie-based /auth/refresh and /auth/logout
+	badOriginReq := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+	badOriginReq.Header.Set("Origin", "https://evil.example.com")
+	badOriginResp, err := srv.Test(badOriginReq)
+	if err != nil {
+		t.Fatalf("bad origin request failed: %v", err)
+	}
+	if badOriginResp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for disallowed Origin on /auth/logout, got %d", badOriginResp.StatusCode)
+	}
+
+	badRefererReq := httptest.NewRequest(http.MethodPost, "/auth/refresh", nil)
+	badRefererReq.Header.Set("Referer", "https://evil.example.com/attack")
+	badRefererResp, err := srv.Test(badRefererReq)
+	if err != nil {
+		t.Fatalf("bad referer request failed: %v", err)
+	}
+	if badRefererResp.StatusCode != http.StatusForbidden {
+		t.Fatalf("expected 403 for disallowed Referer on /auth/refresh, got %d", badRefererResp.StatusCode)
+	}
+
+	goodOriginReq := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+	goodOriginReq.Header.Set("Origin", "http://localhost:4000")
+	goodOriginResp, err := srv.Test(goodOriginReq)
+	if err != nil {
+		t.Fatalf("good origin request failed: %v", err)
+	}
+	if goodOriginResp.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 for allowed Origin on /auth/logout, got %d", goodOriginResp.StatusCode)
+	}
 }

@@ -1,29 +1,27 @@
 ---
-description: Backend coding standards for Go, Fiber v2, GORM, JWT auth, and CORS
+description: Backend coding standards for Go, Fiber v3, GORM, JWT auth, and modular architecture
 ---
 
 # Backend Guidelines (`backend/`)
 
 ## Architecture & Layers
 
-Follow the existing layered structure in `backend/`:
+Follow the modular structure in `backend/`:
 
-- `main.go` — Route registration, middleware wiring, and server startup (`localhost:3000`)
-- `config/` — Fiber and CORS configuration (`AllowOrigins` includes `http://localhost:4000`)
-- `middleware/` — `JwtAuth` for authenticated users and `AuthAdmin` for admin-only routes
-- `controller/` — HTTP request parsing and Fiber response formatting
-- `service/` — Business logic and GORM queries
-- `model/` — Database models and DTOs
-- `db/` — PostgreSQL connection (`connect.go`) and migrations (`db/migration/`)
-- `storage/` — S3-compatible blob storage (`blob_storage.go`) for thumbnails and videos
+- `cmd/api/main.go` & `cmd/migrate/main.go` — Entrypoints for API server (`localhost:3000`) and DB migrations
+- `internal/config/` — Environment configuration & CORS (`AllowOrigins` includes `http://localhost:4000`)
+- `internal/server/server.go` — Module wiring, route groups, and centralized error handler
+- `internal/server/middleware/auth.go` — `JwtAuth` for authenticated users and `AuthAdmin` for admin-only routes
+- `internal/modules/<domain>/` — Self-contained domain modules (`auth`, `user`, `step`, `tutorial`, `tutorialtambahan`, `overview`) with `module.go`, `handler.go`, `service.go`, `repository.go`, and `entity.go`/`dto.go`
+- `internal/platform/` — Infrastructure (`database`, `storage`, `token`)
 
 ## Route Protection
 
-- Public routes (e.g., `POST /login`) must be registered **before** `app.Use(middleware.JwtAuth)`.
-- User routes (`/steps`, `/step/:id`, `/tutorials`, `/tutorial/:id`, `/tutorial/:id_tutorial/tutorial-tambahans`) require `JwtAuth`.
-- Admin routes (`/admin/*`) must be registered **after** `app.Use(middleware.AuthAdmin)`.
+- Public routes (`POST /login`, `POST /auth/refresh`, `POST /auth/logout`) are registered on the root `app`.
+- Authenticated routes (`/steps`, `/step/:id`, `/tutorials`, `/tutorial/:id`, `/tutorial/:id_tutorial/tutorial-tambahans`, `/learning/overview`) use the `authenticated` group (`middleware.JwtAuth`).
+- Admin routes (`/admin/*`, including `/admin/dashboard`) use the `admin` group (`middleware.AuthAdmin`).
 
 ## Environment & Safety
 
-- Load environment variables (`ADMIN`, `ADMIN_PASSWORD`, `AWS_BUCKET`, `AWS_ENDPOINT`, and DB config) from `backend/.env` rather than hardcoding secrets.
-- Verify Go changes compile with `make build-backend` (or `cd backend && go build ./...`).
+- Load secrets from `backend/.env` (never hardcode credentials or JWT secrets).
+- Verify Go changes with `cd backend && go test ./...` and `make build-backend`.

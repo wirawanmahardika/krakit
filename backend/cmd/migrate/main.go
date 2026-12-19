@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"krakit-backend/internal/platform/database/migrations"
-	"krakit-backend/internal/platform/config"
+	"krakit-backend/internal/config"
 
 	"github.com/golang-migrate/migrate/v4"
 	pgx5 "github.com/golang-migrate/migrate/v4/database/pgx/v5"

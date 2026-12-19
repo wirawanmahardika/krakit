@@ -1,14 +1,18 @@
-package app
+package server
 
 import (
+	"errors"
+	"log"
+
+	"krakit-backend/internal/config"
 	"krakit-backend/internal/modules/auth"
 	"krakit-backend/internal/modules/step"
 	"krakit-backend/internal/modules/tutorial"
 	"krakit-backend/internal/modules/tutorialtambahan"
 	"krakit-backend/internal/modules/user"
-	"krakit-backend/internal/platform/config"
-	"krakit-backend/internal/platform/middleware"
+	"krakit-backend/internal/platform/database"
 	"krakit-backend/internal/platform/storage"
+	"krakit-backend/internal/server/middleware"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/cors"
@@ -16,8 +20,17 @@ import (
 )
 
 func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) *fiber.App {
-	app := fiber.New(config.NewFiberConfig())
-	app.Use(cors.New(config.NewCorsConfig(cfg.CORSOrigins)))
+	app := fiber.New(fiber.Config{
+		ErrorHandler: errorHandler,
+	})
+
+	app.Use(cors.New(cors.Config{
+		AllowOrigins:     cfg.CORSOrigins,
+		AllowMethods:     []string{"GET", "DELETE", "POST", "PATCH"},
+		AllowCredentials: true,
+		AllowHeaders:     []string{"Accept", "Accept-Language", "Content-Language", "Content-Type", "Authorization"},
+		MaxAge:           3600 * 3,
+	}))
 
 	authModule := auth.NewModule(db, auth.Config{
 		AdminUser:     cfg.AdminUser,
@@ -44,4 +57,18 @@ func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) *f
 	tutorialTambahanModule.RegisterRoutes(authenticated, admin)
 
 	return app
+}
+
+func errorHandler(c fiber.Ctx, err error) error {
+	if database.IsForeignKeyViolation(err) {
+		return c.Status(fiber.StatusBadRequest).SendString("Data masih memiliki relasi, tidak bisa dihapus")
+	}
+
+	var fiberErr *fiber.Error
+	if errors.As(err, &fiberErr) {
+		return c.Status(fiberErr.Code).SendString(fiberErr.Message)
+	}
+
+	log.Printf("unhandled error on %s %s: %v", c.Method(), c.Path(), err)
+	return c.Status(fiber.StatusInternalServerError).SendString("Internal Server Error")
 }

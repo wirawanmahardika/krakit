@@ -1,7 +1,8 @@
 package tutorial
 
 import (
-	"krakit-backend/internal/platform/httpx"
+	"krakit-backend/internal/server/middleware"
+	"krakit-backend/internal/server/request"
 	"strconv"
 
 	"github.com/gofiber/fiber/v3"
@@ -21,23 +22,24 @@ func (h *Handler) CreateOne(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "body pada permintaan tidak valid")
 	}
 
-	idStep := c.FormValue("id_step")
-	idStepInt, err := strconv.Atoi(idStep)
-	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "body pada permintaan tidak valid")
+	if t.IdStep == 0 {
+		idStepInt, err := strconv.Atoi(c.FormValue("id_step"))
+		if err != nil || idStepInt <= 0 {
+			return fiber.NewError(fiber.StatusBadRequest, "body pada permintaan tidak valid")
+		}
+		t.IdStep = uint(idStepInt)
 	}
 
-	t.IdStep = uint(idStepInt)
-	thumbnail, err := httpx.FileToBinary(c, "thumbnail")
+	thumbnail, err := request.FileToBinary(c, "thumbnail")
 	if err != nil {
 		return err
 	}
-	video, err := httpx.FileToBinary(c, "video")
+	video, err := request.FileToBinary(c, "video")
 	if err != nil {
 		return err
 	}
 
-	if err := h.service.CreateOne(t, thumbnail, video); err != nil {
+	if err := h.service.CreateOne(c.Context(), t, thumbnail, video); err != nil {
 		return err
 	}
 
@@ -45,15 +47,15 @@ func (h *Handler) CreateOne(c fiber.Ctx) error {
 }
 
 func (h *Handler) GetOne(c fiber.Ctx) error {
-	idTutorial, err := httpx.ParamInt(c, "id")
-	if err != nil {
+	idTutorial, err := request.ParamInt(c, "id")
+	if err != nil || idTutorial <= 0 {
 		return fiber.NewError(fiber.StatusNotFound, "parameter tidak valid")
 	}
 
-	idUser := httpx.GetUserID(c)
-	userRole := httpx.GetRole(c)
+	idUser := middleware.UserID(c)
+	userRole := middleware.Role(c)
 
-	t, err := h.service.GetOne(idUser, idTutorial, userRole)
+	t, err := h.service.GetOne(c.Context(), idUser, idTutorial, userRole)
 	if err != nil {
 		return err
 	}
@@ -66,9 +68,9 @@ func (h *Handler) GetOne(c fiber.Ctx) error {
 
 func (h *Handler) GetMany(c fiber.Ctx) error {
 	idStep := fiber.Query[int](c, "id_step", -1)
-	idUser := httpx.GetUserID(c)
+	idUser := middleware.UserID(c)
 
-	tutorials, err := h.service.GetMany(idUser, idStep)
+	tutorials, err := h.service.GetMany(c.Context(), idUser, idStep)
 	if err != nil {
 		return err
 	}
@@ -92,12 +94,12 @@ func (h *Handler) AdminGetMany(c fiber.Ctx) error {
 }
 
 func (h *Handler) Delete(c fiber.Ctx) error {
-	idTutorial, err := httpx.ParamInt(c, "id_tutorial")
-	if err != nil {
+	idTutorial, err := request.ParamInt(c, "id_tutorial")
+	if err != nil || idTutorial <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "Parameter pada url tidak valid")
 	}
 
-	if err := h.service.Delete(idTutorial); err != nil {
+	if err := h.service.Delete(c.Context(), idTutorial); err != nil {
 		return err
 	}
 
@@ -105,8 +107,8 @@ func (h *Handler) Delete(c fiber.Ctx) error {
 }
 
 func (h *Handler) Update(c fiber.Ctx) error {
-	idTutorial, err := httpx.ParamInt(c, "id")
-	if err != nil {
+	idTutorial, err := request.ParamInt(c, "id")
+	if err != nil || idTutorial <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "Parameter pada url tidak valid")
 	}
 
@@ -115,16 +117,16 @@ func (h *Handler) Update(c fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "request body tidak valid")
 	}
 
-	thumbnail, err := httpx.FileToBinary(c, "thumbnail")
-	if err != nil && err.Error() != "Gagal mengambil file" {
+	thumbnail, err := request.OptionalFileToBinary(c, "thumbnail")
+	if err != nil {
 		return err
 	}
-	video, err := httpx.FileToBinary(c, "video")
-	if err != nil && err.Error() != "Gagal mengambil file" {
+	video, err := request.OptionalFileToBinary(c, "video")
+	if err != nil {
 		return err
 	}
 
-	if err := h.service.Update(idTutorial, t, thumbnail, video); err != nil {
+	if err := h.service.Update(c.Context(), idTutorial, t, thumbnail, video); err != nil {
 		return err
 	}
 

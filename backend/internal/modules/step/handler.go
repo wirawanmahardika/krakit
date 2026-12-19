@@ -1,7 +1,8 @@
 package step
 
 import (
-	"krakit-backend/internal/platform/httpx"
+	"krakit-backend/internal/server/middleware"
+	"krakit-backend/internal/server/request"
 	"strconv"
 
 	"github.com/gofiber/fiber/v3"
@@ -29,13 +30,13 @@ func (h *Handler) CreateOne(c fiber.Ctx) error {
 }
 
 func (h *Handler) GetOne(c fiber.Ctx) error {
-	idStep, err := httpx.ParamInt(c, "id")
-	if err != nil {
+	idStep, err := request.ParamInt(c, "id")
+	if err != nil || idStep <= 0 {
 		return fiber.NewError(fiber.StatusNotFound, "parameter tidak valid")
 	}
 
-	idUser := httpx.GetUserID(c)
-	userRole := httpx.GetRole(c)
+	idUser := middleware.UserID(c)
+	userRole := middleware.Role(c)
 
 	s, err := h.service.GetOne(idUser, idStep, userRole)
 	if err != nil {
@@ -49,7 +50,7 @@ func (h *Handler) GetOne(c fiber.Ctx) error {
 }
 
 func (h *Handler) GetMany(c fiber.Ctx) error {
-	idUser := httpx.GetUserID(c)
+	idUser := middleware.UserID(c)
 	steps, err := h.service.GetMany(idUser)
 	if err != nil {
 		return err
@@ -76,8 +77,8 @@ func (h *Handler) AdminGetMany(c fiber.Ctx) error {
 }
 
 func (h *Handler) Delete(c fiber.Ctx) error {
-	idStep, err := httpx.ParamInt(c, "id_step")
-	if err != nil {
+	idStep, err := request.ParamInt(c, "id_step")
+	if err != nil || idStep <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "parameters pada url tidak valid")
 	}
 
@@ -89,21 +90,17 @@ func (h *Handler) Delete(c fiber.Ctx) error {
 }
 
 func (h *Handler) Update(c fiber.Ctx) error {
-	id, err := httpx.ParamInt(c, "id")
-	if err != nil {
+	id, err := request.ParamInt(c, "id")
+	if err != nil || id <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "parameters pada url tidak valid")
 	}
 
-	reqBody := map[string]any{
-		"name":   "",
-		"status": false,
-	}
-
-	if err := c.Bind().Body(&reqBody); err != nil {
+	req := new(UpdateStepRequest)
+	if err := c.Bind().Body(req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "body request tidak valid")
 	}
 
-	if err := h.service.Update(uint(id), reqBody); err != nil {
+	if err := h.service.Update(uint(id), req); err != nil {
 		return err
 	}
 

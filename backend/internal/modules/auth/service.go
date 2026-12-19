@@ -1,8 +1,11 @@
 package auth
 
 import (
+	"crypto/subtle"
 	"errors"
-	"krakit-backend/internal/platform/httpx"
+	"strings"
+
+	"krakit-backend/internal/platform/token"
 
 	"github.com/gofiber/fiber/v3"
 	"gorm.io/gorm"
@@ -31,8 +34,14 @@ func NewService(repo Repository, cfg Config) Service {
 }
 
 func (s *service) Login(req *LoginRequest) (string, string, error) {
-	if req.Username == s.cfg.AdminUser && req.Password == s.cfg.AdminPassword {
-		return httpx.CreateJwtToken(0, req.Username, "admin", s.cfg.JWTSecret)
+	if strings.TrimSpace(req.Username) == "" || req.Password == "" {
+		return "", "", fiber.NewError(fiber.StatusBadRequest, "username dan password wajib diisi")
+	}
+
+	if s.cfg.AdminUser != "" && s.cfg.AdminPassword != "" &&
+		constantTimeEqual(req.Username, s.cfg.AdminUser) &&
+		constantTimeEqual(req.Password, s.cfg.AdminPassword) {
+		return token.Sign(0, req.Username, "admin", s.cfg.JWTSecret)
 	}
 
 	userFromDB, err := s.repo.FindByUsername(req.Username)
@@ -43,9 +52,16 @@ func (s *service) Login(req *LoginRequest) (string, string, error) {
 		return "", "", err
 	}
 
-	if userFromDB.Username == req.Username && userFromDB.Password == req.Password {
-		return httpx.CreateJwtToken(userFromDB.ID, userFromDB.Username, "client", s.cfg.JWTSecret)
+	if constantTimeEqual(userFromDB.Password, req.Password) {
+		return token.Sign(userFromDB.ID, userFromDB.Username, "client", s.cfg.JWTSecret)
 	}
 
 	return "", "", fiber.NewError(fiber.StatusUnauthorized, "password salah")
+}
+
+func constantTimeEqual(a, b string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1
 }

@@ -19,7 +19,7 @@ func (TutorialSummary) TableName() string {
 
 type TutorialTambahan struct {
 	ID         uint      `json:"id" gorm:"primarykey"`
-	IdTutorial uint      `json:"id_tutorial" gorm:"primarykey"`
+	IdTutorial uint      `json:"id_tutorial" gorm:"column:id_tutorial"`
 	Name       string    `json:"name"`
 	Link       string    `json:"link"`
 	CreatedAt  time.Time `json:"created_at"`
@@ -30,4 +30,20 @@ type TutorialTambahan struct {
 
 func (TutorialTambahan) TableName() string {
 	return "tutorial_tambahans"
+}
+
+type UpdateTutorialTambahanRequest struct {
+	Name *string `json:"name"`
+	Link *string `json:"link"`
+}
+
+func (r *UpdateTutorialTambahanRequest) ToFields() map[string]any {
+	fields := make(map[string]any, 2)
+	if r.Name != nil {
+		fields["name"] = *r.Name
+	}
+	if r.Link != nil {
+		fields["link"] = *r.Link
+	}
+	return fields
 }

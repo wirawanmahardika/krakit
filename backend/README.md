@@ -19,19 +19,20 @@ backend/
 │   ├── api/                 # Entrypoint server REST API
 │   └── migrate/             # CLI migrasi database (embedded SQL)
 ├── internal/
-│   ├── app/                 # Composition root (wiring modul, middleware, routes)
+│   ├── config/              # Konfigurasi aplikasi (.env -> AppConfig), bebas dari Fiber
+│   ├── server/              # HTTP transport layer (Fiber config, CORS, error handler, wiring)
+│   │   ├── middleware/      # JWT auth, role guard admin, & extractor claims
+│   │   └── request/         # Helper parsing params & file upload
 │   ├── modules/             # Feature-based domain modules
 │   │   ├── auth/            # Login & penerbitan JWT
 │   │   ├── user/            # CRUD user (admin)
 │   │   ├── step/            # CRUD & query step belajar
 │   │   ├── tutorial/        # CRUD tutorial & upload media ke blob storage
 │   │   └── tutorialtambahan/# CRUD sumber tutorial tambahan
-│   └── platform/            # Infrastruktur bersama lintas modul
-│       ├── config/          # Konfigurasi env, Fiber, dan CORS
-│       ├── database/        # Koneksi PostgreSQL (GORM) + migrations/ (SQL + embed.go)
-│       ├── httpx/           # Helper JWT, params, file upload, error check
-│       ├── middleware/      # JWT auth & role guard admin
-│       └── storage/         # Abstraksi S3 blob storage
+│   └── platform/            # Infrastruktur murni (tanpa dependency ke Fiber)
+│       ├── database/        # Koneksi PostgreSQL, error helper, & migrations/ (SQL + embed.go)
+│       ├── storage/         # Abstraksi S3 blob storage
+│       └── token/           # JWT token signing
 ├── .air.toml                # Konfigurasi live-reload (Air)
 ├── .env.example             # Template environment variable
 └── go.mod

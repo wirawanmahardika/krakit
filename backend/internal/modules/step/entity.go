@@ -16,7 +16,7 @@ func (UserSummary) TableName() string {
 
 type Step struct {
 	ID        uint      `json:"id" gorm:"primarykey"`
-	IdUser    uint      `json:"id_user" gorm:"primarykey"`
+	IdUser    uint      `json:"id_user" gorm:"column:id_user"`
 	Name      string    `json:"name"`
 	Status    bool      `json:"status"`
 	CreatedAt time.Time `json:"created_at"`
@@ -27,4 +27,20 @@ type Step struct {
 
 func (Step) TableName() string {
 	return "steps"
+}
+
+type UpdateStepRequest struct {
+	Name   *string `json:"name"`
+	Status *bool   `json:"status"`
+}
+
+func (r *UpdateStepRequest) ToFields() map[string]any {
+	fields := make(map[string]any, 2)
+	if r.Name != nil {
+		fields["name"] = *r.Name
+	}
+	if r.Status != nil {
+		fields["status"] = *r.Status
+	}
+	return fields
 }

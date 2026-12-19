@@ -1,4 +1,4 @@
-package app_test
+package server_test
 
 import (
 	"bytes"
@@ -7,9 +7,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"krakit-backend/internal/app"
-	"krakit-backend/internal/platform/config"
-	"krakit-backend/internal/platform/httpx"
+	"krakit-backend/internal/config"
+	"krakit-backend/internal/platform/token"
+	"krakit-backend/internal/server"
 )
 
 func newTestConfig() *config.AppConfig {
@@ -24,7 +24,7 @@ func newTestConfig() *config.AppConfig {
 
 func TestPublicLoginAdminAndMiddlewareGuards(t *testing.T) {
 	cfg := newTestConfig()
-	server := app.New(cfg, nil, nil)
+	srv := server.New(cfg, nil, nil)
 
 	// 1. Public /login should work for admin without JWT
 	body, _ := json.Marshal(map[string]string{
@@ -34,7 +34,7 @@ func TestPublicLoginAdminAndMiddlewareGuards(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/login", bytes.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := server.Test(req)
+	resp, err := srv.Test(req)
 	if err != nil {
 		t.Fatalf("login request failed: %v", err)
 	}
@@ -42,9 +42,29 @@ func TestPublicLoginAdminAndMiddlewareGuards(t *testing.T) {
 		t.Fatalf("expected 200 on admin login, got %d", resp.StatusCode)
 	}
 
-	// 2. Protected route without token should return 401
+	// 2. Empty admin env should NEVER allow empty credentials to log in as admin
+	emptyAdminCfg := newTestConfig()
+	emptyAdminCfg.AdminUser = ""
+	emptyAdminCfg.AdminPassword = ""
+	emptyAdminServer := server.New(emptyAdminCfg, nil, nil)
+
+	emptyBody, _ := json.Marshal(map[string]string{
+		"username": "",
+		"password": "",
+	})
+	emptyReq := httptest.NewRequest(http.MethodPost, "/login", bytes.NewReader(emptyBody))
+	emptyReq.Header.Set("Content-Type", "application/json")
+	emptyResp, err := emptyAdminServer.Test(emptyReq)
+	if err != nil {
+		t.Fatalf("empty login request failed: %v", err)
+	}
+	if emptyResp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 on empty credentials, got %d", emptyResp.StatusCode)
+	}
+
+	// 3. Protected route without token should return 401
 	unauthReq := httptest.NewRequest(http.MethodGet, "/steps", nil)
-	unauthResp, err := server.Test(unauthReq)
+	unauthResp, err := srv.Test(unauthReq)
 	if err != nil {
 		t.Fatalf("unauth request failed: %v", err)
 	}
@@ -52,14 +72,14 @@ func TestPublicLoginAdminAndMiddlewareGuards(t *testing.T) {
 		t.Fatalf("expected 401 on /steps without token, got %d", unauthResp.StatusCode)
 	}
 
-	// 3. Admin route with client token should return 401
-	clientToken, _, err := httpx.CreateJwtToken(1, "client-user", "client", cfg.JWTSecret)
+	// 4. Admin route with client token should return 401
+	clientToken, _, err := token.Sign(1, "client-user", "client", cfg.JWTSecret)
 	if err != nil {
 		t.Fatalf("failed to create client token: %v", err)
 	}
 	adminReq := httptest.NewRequest(http.MethodGet, "/admin/users", nil)
 	adminReq.Header.Set("Authorization", "Bearer "+clientToken)
-	adminResp, err := server.Test(adminReq)
+	adminResp, err := srv.Test(adminReq)
 	if err != nil {
 		t.Fatalf("admin request failed: %v", err)
 	}

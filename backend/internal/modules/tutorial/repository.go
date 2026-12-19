@@ -74,7 +74,7 @@ func (r *gormRepository) FindAllWithStep() ([]Tutorial, error) {
 
 func (r *gormRepository) FindMediaByID(id int) (*Tutorial, error) {
 	t := new(Tutorial)
-	if err := r.db.Select("thumbnail", "video").Take(t, "id = ?", id).Error; err != nil {
+	if err := r.db.Select("name", "thumbnail", "video").Take(t, "id = ?", id).Error; err != nil {
 		return nil, err
 	}
 	return t, nil

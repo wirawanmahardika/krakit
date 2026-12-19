@@ -12,7 +12,7 @@ type Service interface {
 	GetOne(id int) (*User, error)
 	GetMany() ([]User, error)
 	Delete(id int) error
-	Update(id int, user *User) error
+	Update(id int, req *UpdateUserRequest) error
 }
 
 type service struct {
@@ -55,6 +55,10 @@ func (s *service) Delete(id int) error {
 	return s.repo.Delete(id)
 }
 
-func (s *service) Update(id int, user *User) error {
-	return s.repo.Update(id, user)
+func (s *service) Update(id int, req *UpdateUserRequest) error {
+	fields := req.ToFields()
+	if len(fields) == 0 {
+		return fiber.NewError(fiber.StatusBadRequest, "tidak ada field yang diupdate")
+	}
+	return s.repo.Update(id, fields)
 }

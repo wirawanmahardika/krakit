@@ -4,7 +4,7 @@ import "time"
 
 type StepSummary struct {
 	ID        uint      `json:"id" gorm:"primarykey"`
-	IdUser    uint      `json:"id_user" gorm:"primarykey"`
+	IdUser    uint      `json:"id_user" gorm:"column:id_user"`
 	Name      string    `json:"name"`
 	Status    bool      `json:"status"`
 	CreatedAt time.Time `json:"created_at"`
@@ -17,7 +17,7 @@ func (StepSummary) TableName() string {
 
 type Tutorial struct {
 	ID          uint      `json:"id" form:"id" gorm:"primarykey"`
-	IdStep      uint      `json:"id_step" form:"id_step"`
+	IdStep      uint      `json:"id_step" form:"id_step" gorm:"column:id_step"`
 	Name        string    `json:"name" form:"name"`
 	Thumbnail   string    `json:"thumbnail" form:"thumbnail"`
 	Video       string    `json:"video" form:"video"`

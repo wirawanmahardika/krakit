@@ -1,7 +1,7 @@
 package user
 
 import (
-	"krakit-backend/internal/platform/httpx"
+	"krakit-backend/internal/server/request"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -28,8 +28,8 @@ func (h *Handler) CreateUser(c fiber.Ctx) error {
 }
 
 func (h *Handler) GetOne(c fiber.Ctx) error {
-	id, err := httpx.ParamInt(c, "id")
-	if err != nil {
+	id, err := request.ParamInt(c, "id")
+	if err != nil || id <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "parameter pada url tidak valid")
 	}
 
@@ -57,8 +57,8 @@ func (h *Handler) GetMany(c fiber.Ctx) error {
 }
 
 func (h *Handler) Delete(c fiber.Ctx) error {
-	id, err := httpx.ParamInt(c, "id")
-	if err != nil {
+	id, err := request.ParamInt(c, "id")
+	if err != nil || id <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "parameter pada url tidak valid")
 	}
 
@@ -70,17 +70,17 @@ func (h *Handler) Delete(c fiber.Ctx) error {
 }
 
 func (h *Handler) Update(c fiber.Ctx) error {
-	id, err := httpx.ParamInt(c, "id")
-	if err != nil {
+	id, err := request.ParamInt(c, "id")
+	if err != nil || id <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "parameter pada url tidak valid")
 	}
 
-	u := new(User)
-	if err := c.Bind().Body(u); err != nil {
+	req := new(UpdateUserRequest)
+	if err := c.Bind().Body(req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "request body tidak valid")
 	}
 
-	if err := h.service.Update(id, u); err != nil {
+	if err := h.service.Update(id, req); err != nil {
 		return err
 	}
 

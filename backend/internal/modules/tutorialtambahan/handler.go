@@ -1,7 +1,7 @@
 package tutorialtambahan
 
 import (
-	"krakit-backend/internal/platform/httpx"
+	"krakit-backend/internal/server/request"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -28,8 +28,8 @@ func (h *Handler) CreateOne(c fiber.Ctx) error {
 }
 
 func (h *Handler) GetMany(c fiber.Ctx) error {
-	idTutorial, err := httpx.ParamInt(c, "id_tutorial")
-	if err != nil {
+	idTutorial, err := request.ParamInt(c, "id_tutorial")
+	if err != nil || idTutorial <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "parameter url tidak valid")
 	}
 
@@ -45,8 +45,8 @@ func (h *Handler) GetMany(c fiber.Ctx) error {
 }
 
 func (h *Handler) AdminGetOne(c fiber.Ctx) error {
-	id, err := httpx.ParamInt(c, "id")
-	if err != nil {
+	id, err := request.ParamInt(c, "id")
+	if err != nil || id <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "parameter url tidak valid")
 	}
 
@@ -74,8 +74,8 @@ func (h *Handler) AdminGetMany(c fiber.Ctx) error {
 }
 
 func (h *Handler) Delete(c fiber.Ctx) error {
-	id, err := httpx.ParamInt(c, "id")
-	if err != nil {
+	id, err := request.ParamInt(c, "id")
+	if err != nil || id <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "parameter url tidak valid")
 	}
 
@@ -87,21 +87,17 @@ func (h *Handler) Delete(c fiber.Ctx) error {
 }
 
 func (h *Handler) Update(c fiber.Ctx) error {
-	id, err := httpx.ParamInt(c, "id")
-	if err != nil {
+	id, err := request.ParamInt(c, "id")
+	if err != nil || id <= 0 {
 		return fiber.NewError(fiber.StatusBadRequest, "parameter url tidak valid")
 	}
 
-	reqBody := map[string]any{
-		"name": "",
-		"link": "",
-	}
-
-	if err := c.Bind().Body(&reqBody); err != nil {
+	req := new(UpdateTutorialTambahanRequest)
+	if err := c.Bind().Body(req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "Request body tidak valid")
 	}
 
-	if err := h.service.Update(uint(id), reqBody); err != nil {
+	if err := h.service.Update(uint(id), req); err != nil {
 		return err
 	}
 

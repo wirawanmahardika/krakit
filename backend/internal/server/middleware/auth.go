@@ -1,10 +1,9 @@
 package middleware
 
 import (
-	"krakit-backend/internal/platform/httpx"
-
 	jwtware "github.com/gofiber/contrib/v3/jwt"
 	"github.com/gofiber/fiber/v3"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 func JwtAuth(secret string) fiber.Handler {
@@ -19,9 +18,31 @@ func JwtAuth(secret string) fiber.Handler {
 }
 
 func AuthAdmin(c fiber.Ctx) error {
-	if httpx.GetRole(c) != "admin" {
+	if Role(c) != "admin" {
 		return c.SendStatus(fiber.StatusUnauthorized)
 	}
 
 	return c.Next()
+}
+
+func Claims(c fiber.Ctx) jwt.MapClaims {
+	token := jwtware.FromContext(c)
+	if token == nil {
+		return jwt.MapClaims{}
+	}
+	claims, ok := token.Claims.(jwt.MapClaims)
+	if !ok {
+		return jwt.MapClaims{}
+	}
+	return claims
+}
+
+func Role(c fiber.Ctx) string {
+	role, _ := Claims(c)["role"].(string)
+	return role
+}
+
+func UserID(c fiber.Ctx) uint {
+	id, _ := Claims(c)["id"].(float64)
+	return uint(id)
 }

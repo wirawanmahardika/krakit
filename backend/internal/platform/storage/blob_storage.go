@@ -2,6 +2,10 @@ package storage
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"net/url"
+	"sync"
 	"time"
 
 	"gocloud.dev/blob"
@@ -9,46 +13,67 @@ import (
 )
 
 type BlobStorage interface {
-	Upload(filename string, file []byte) error
-	GetPresignedUrl(filename string, expire time.Duration) (string, error)
-	Delete(filename string) error
+	Upload(ctx context.Context, filename string, file []byte) error
+	GetPresignedUrl(ctx context.Context, filename string, expire time.Duration) (string, error)
+	Delete(ctx context.Context, filename string) error
+	Close() error
 }
 
 type S3BlobStorage struct {
-	bucket   string
-	endpoint string
+	bucketName string
+	endpoint   string
+
+	mu     sync.Mutex
+	bucket *blob.Bucket
 }
 
 func NewBlobStorage(bucket, endpoint string) BlobStorage {
 	return &S3BlobStorage{
-		bucket:   bucket,
-		endpoint: endpoint,
+		bucketName: bucket,
+		endpoint:   endpoint,
 	}
 }
 
 func (b *S3BlobStorage) getBucket(ctx context.Context) (*blob.Bucket, error) {
-	bucketURL := "s3://" + b.bucket + "?endpoint=" + b.endpoint
-	return blob.OpenBucket(ctx, bucketURL)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	if b.bucket != nil {
+		return b.bucket, nil
+	}
+
+	if b.bucketName == "" {
+		return nil, errors.New("storage: AWS_BUCKET is not configured")
+	}
+
+	bucketURL := fmt.Sprintf("s3://%s", b.bucketName)
+	if b.endpoint != "" {
+		bucketURL += "?endpoint=" + url.QueryEscape(b.endpoint)
+	}
+
+	opened, err := blob.OpenBucket(ctx, bucketURL)
+	if err != nil {
+		return nil, err
+	}
+
+	b.bucket = opened
+	return b.bucket, nil
 }
 
-func (b *S3BlobStorage) Upload(filename string, file []byte) error {
-	ctx := context.Background()
+func (b *S3BlobStorage) Upload(ctx context.Context, filename string, file []byte) error {
 	bucket, err := b.getBucket(ctx)
 	if err != nil {
 		return err
 	}
-	defer bucket.Close()
 
 	return bucket.WriteAll(ctx, filename, file, nil)
 }
 
-func (b *S3BlobStorage) GetPresignedUrl(filename string, expire time.Duration) (string, error) {
-	ctx := context.Background()
+func (b *S3BlobStorage) GetPresignedUrl(ctx context.Context, filename string, expire time.Duration) (string, error) {
 	bucket, err := b.getBucket(ctx)
 	if err != nil {
 		return "", err
 	}
-	defer bucket.Close()
 
 	return bucket.SignedURL(ctx, filename, &blob.SignedURLOptions{
 		Method: "GET",
@@ -56,13 +81,24 @@ func (b *S3BlobStorage) GetPresignedUrl(filename string, expire time.Duration) (
 	})
 }
 
-func (b *S3BlobStorage) Delete(filename string) error {
-	ctx := context.Background()
+func (b *S3BlobStorage) Delete(ctx context.Context, filename string) error {
 	bucket, err := b.getBucket(ctx)
 	if err != nil {
 		return err
 	}
-	defer bucket.Close()
 
 	return bucket.Delete(ctx, filename)
+}
+
+func (b *S3BlobStorage) Close() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	if b.bucket == nil {
+		return nil
+	}
+
+	err := b.bucket.Close()
+	b.bucket = nil
+	return err
 }

@@ -7,7 +7,7 @@ type Repository interface {
 	FindByID(id int) (*User, error)
 	FindAll() ([]User, error)
 	Delete(id int) error
-	Update(id int, user *User) error
+	Update(id int, fields map[string]any) error
 }
 
 type gormRepository struct {
@@ -42,6 +42,6 @@ func (r *gormRepository) Delete(id int) error {
 	return r.db.Delete(&User{}, id).Error
 }
 
-func (r *gormRepository) Update(id int, user *User) error {
-	return r.db.Model(&User{}).Where("id = ?", id).Updates(user).Error
+func (r *gormRepository) Update(id int, fields map[string]any) error {
+	return r.db.Model(&User{}).Where("id = ?", id).Updates(fields).Error
 }

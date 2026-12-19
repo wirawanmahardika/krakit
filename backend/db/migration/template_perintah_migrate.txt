@@ -1,0 +1,2 @@
+perintah up : migrate -database 'mysql://dika:wm050604@tcp(localhost:3306)/joker' -path db/migration up
+perintah down : migrate -database 'mysql://dika:wm050604@tcp(localhost:3306)/joker' -path db/migration down

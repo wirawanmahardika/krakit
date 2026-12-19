@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Next.js
+frontend/.next/
+frontend/out/
+frontend/build/
+frontend/next-env.d.ts
+
+# Go build outputs
+backend/*.exe
+backend/*.out
+backend/tmp/
+backend/bin/
+
+# Env files
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

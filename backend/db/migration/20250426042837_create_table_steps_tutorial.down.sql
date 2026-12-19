@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS tutorials;
+DROP TABLE IF EXISTS steps;

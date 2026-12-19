@@ -1,0 +1,57 @@
+# Binaries for programs and plugins
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+
+# Output of the go build command
+/build/
+bin/
+dist/
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Go modules cache (if any, local vendor is fine)
+vendor/
+
+# IDE/editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Log files
+*.log
+
+# Dependency directories (npm/yarn if you mix with frontend)
+node_modules/
+
+# Test cache
+*.out
+*.coverprofile
+*.testresult
+*.tmp
+
+# Coverage and profiling outputs
+coverage.out
+profile.out
+
+# Environment files (caution: only if you use dotenv)
+.env
+.env.*
+
+# Docker / container
+*.tar
+*.docker
+
+# Hanya tmp dari Air di root project
+/tmp/
+temp.txt

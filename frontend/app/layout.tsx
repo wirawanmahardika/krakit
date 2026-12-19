@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import ToastProvider from "@/components/ToastProvider";
 import "./globals.css";
@@ -13,8 +13,22 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0F172A" },
+    { media: "(prefers-color-scheme: light)", color: "#F8FAFC" },
+  ],
+};
+
 export const metadata: Metadata = {
-  title: "Krakit — Rakit Project IT Sambil Belajar",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_APP_URL || "http://localhost:4000"
+  ),
+  title: {
+    default: "Krakit — Rakit Project IT Sambil Belajar",
+    template: "%s | Krakit",
+  },
   description:
     "Platform pengerjaan dan pembelajaran project IT berbasis project-based learning untuk mahasiswa. Pantau progress, tonton video tutorial khusus, dan kuasai teknologinya.",
   icons: {
@@ -41,7 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="id"
-      data-theme="dark"
+      data-theme="krakit-dark"
       className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}
     >
       <body className="min-h-full flex flex-col">

@@ -1,10 +1,13 @@
 "use client";
 
-import axios from "axios";
-import { useParams } from "next/navigation";
+import { Save } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { AxiosAdminAuth } from "@/lib/axios";
+import AdminFormShell from "@/components/admin/AdminFormShell";
+import { adminApi, getErrorMessage } from "@/lib/api";
+import { formatFileSize } from "@/lib/format";
 import {
+  errorToast,
   loadingErrorToast,
   loadingSuccessToast,
   loadingToast,
@@ -13,88 +16,155 @@ import type { TutorialType } from "@/types/tutorial";
 
 export default function TutorialUpdatePage() {
   const { id } = useParams<{ id: string }>();
-  const [tutorial, setTutorial] = useState<TutorialType>();
+  const router = useRouter();
+  const [tutorial, setTutorial] = useState<TutorialType | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [thumbInfo, setThumbInfo] = useState("");
+  const [videoInfo, setVideoInfo] = useState("");
 
   useEffect(() => {
     if (!id) return;
-    AxiosAdminAuth.get("/tutorial/" + id)
-      .then((res) => setTutorial(res.data.data))
-      .catch((err) => console.log(err));
+    const controller = new AbortController();
+    adminApi
+      .getTutorial(id, controller.signal)
+      .then((data) => setTutorial(data))
+      .catch((err) => {
+        if ((err as Error).name !== "AbortError") {
+          errorToast(getErrorMessage(err, "Gagal memuat data tutorial"));
+        }
+      })
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
   }, [id]);
 
-  const updateTutorial = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting || !id) return;
     const formData = new FormData(e.currentTarget);
-    const idToast = loadingToast();
 
+    setSubmitting(true);
+    const idToast = loadingToast("Memperbarui video tutorial...");
     try {
-      const res = await AxiosAdminAuth.patch(
-        "/admin/tutorial/update/" + id,
-        formData,
-        { headers: { "Content-Type": "multipart/form-data" } }
+      const msg = await adminApi.updateTutorial(id, formData);
+      loadingSuccessToast(idToast, msg || "Tutorial berhasil diperbarui");
+      router.push("/admin/tutorial");
+    } catch (error) {
+      loadingErrorToast(
+        idToast,
+        getErrorMessage(error, "Gagal memperbarui tutorial")
       );
-      loadingSuccessToast(idToast, res.data);
-    } catch (error: unknown) {
-      const message =
-        axios.isAxiosError(error) && typeof error.response?.data === "string"
-          ? error.response.data
-          : "something went wrong, segera hubungi backend";
-      loadingErrorToast(idToast, message);
-      console.log(error);
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-full gap-y-9">
-      <h3 className="text-3xl font-bold">Update Tutorial</h3>
-      <form
-        onSubmit={updateTutorial}
-        encType="multipart/form-data"
-        className="flex flex-col items-center w-2/5 gap-y-4"
-      >
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Name</label>
-          <input
-            defaultValue={tutorial?.name}
-            name="name"
-            type="text"
-            className="input w-full"
-            autoComplete="off"
-            required
-          />
+    <AdminFormShell
+      title="Edit Video Tutorial"
+      description="Perbarui judul, deskripsi, atau ganti file media jika diperlukan."
+      backHref="/admin/tutorial"
+      backLabel="Kembali ke Daftar Tutorial"
+    >
+      {loading ? (
+        <div className="space-y-4">
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-28 w-full" />
         </div>
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Thumbnail</label>
-          <input
-            name="thumbnail"
-            type="file"
-            className="file-input w-full"
-            autoComplete="off"
-          />
-        </div>
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Video</label>
-          <input
-            name="video"
-            type="file"
-            className="file-input w-full"
-            autoComplete="off"
-          />
-        </div>
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Description</label>
-          <textarea
-            defaultValue={tutorial?.description}
-            name="description"
-            rows={5}
-            className="textarea w-full"
-            required
-          />
-        </div>
-        <button type="submit" className="btn btn-accent">
-          Submit
-        </button>
-      </form>
-    </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          encType="multipart/form-data"
+          className="space-y-4"
+        >
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Judul Tutorial</legend>
+            <input
+              defaultValue={tutorial?.name}
+              name="name"
+              type="text"
+              className="input w-full bg-base-100"
+              autoComplete="off"
+              required
+            />
+          </fieldset>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <fieldset className="fieldset">
+              <legend className="fieldset-legend">
+                Ganti Thumbnail (Opsional)
+              </legend>
+              <input
+                name="thumbnail"
+                type="file"
+                accept="image/*"
+                className="file-input w-full bg-base-100"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  setThumbInfo(
+                    file ? `${file.name} (${formatFileSize(file.size)})` : ""
+                  );
+                }}
+              />
+              {thumbInfo && (
+                <p className="label text-xs text-accent font-mono truncate">
+                  {thumbInfo}
+                </p>
+              )}
+            </fieldset>
+
+            <fieldset className="fieldset">
+              <legend className="fieldset-legend">
+                Ganti Video (Opsional)
+              </legend>
+              <input
+                name="video"
+                type="file"
+                accept="video/*"
+                className="file-input w-full bg-base-100"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  setVideoInfo(
+                    file ? `${file.name} (${formatFileSize(file.size)})` : ""
+                  );
+                }}
+              />
+              {videoInfo && (
+                <p className="label text-xs text-accent font-mono truncate">
+                  {videoInfo}
+                </p>
+              )}
+            </fieldset>
+          </div>
+
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Deskripsi Materi</legend>
+            <textarea
+              defaultValue={tutorial?.description}
+              name="description"
+              rows={4}
+              className="textarea w-full bg-base-100"
+              required
+            />
+          </fieldset>
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn btn-primary gap-2"
+            >
+              {submitting ? (
+                <span className="loading loading-spinner loading-sm" />
+              ) : (
+                <Save className="size-4" />
+              )}
+              Simpan Perubahan
+            </button>
+          </div>
+        </form>
+      )}
+    </AdminFormShell>
   );
 }

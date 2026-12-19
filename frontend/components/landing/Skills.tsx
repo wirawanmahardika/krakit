@@ -1,87 +1,170 @@
-const skills = [
-  {
-    image: "/assets/skills/javascript.png",
-    name: "javascript",
-    desc: "JavaScript adalah bahasa pemrograman dinamis, berorientasi objek, dan berbasis prototipe yang digunakan untuk membangun aplikasi web interaktif dan server-side. Ia memiliki dukungan luas dari komunitas dan ekosistem pustaka yang besar, menjadikannya salah satu bahasa paling populer di dunia.",
-  },
-  {
-    image: "/assets/skills/go.png",
-    name: "go",
-    desc: "Go (atau Golang) adalah bahasa pemrograman open-source yang dikembangkan oleh Google, dirancang untuk efisiensi, kecepatan eksekusi, dan kemudahan dalam pengembangan perangkat lunak yang skalabel dan andal, terutama di sisi backend dan sistem.",
-  },
+"use client";
+
+import Image from "next/image";
+import { useState } from "react";
+
+type SkillCategory = "all" | "frontend" | "backend" | "database";
+
+type SkillItem = {
+  image: string;
+  name: string;
+  category: Exclude<SkillCategory, "all">;
+  summary: string;
+};
+
+const skills: SkillItem[] = [
   {
     image: "/assets/skills/typescript.png",
-    name: "typescript",
-    desc: "TypeScript adalah superset dari JavaScript yang menambahkan dukungan tipe statis (static typing) dan fitur pemrograman yang lebih kuat, seperti interface, enum, dan generics. TypeScript dikompilasi ke JavaScript biasa sehingga bisa dijalankan di semua lingkungan yang mendukung JavaScript.",
+    name: "TypeScript",
+    category: "frontend",
+    summary: "Static typing yang aman dan terstruktur untuk aplikasi web berskala besar.",
+  },
+  {
+    image: "/assets/skills/javascript.png",
+    name: "JavaScript",
+    category: "frontend",
+    summary: "Bahasa utama web interaktif modern di sisi klien maupun server.",
+  },
+  {
+    image: "/assets/skills/react.png",
+    name: "React",
+    category: "frontend",
+    summary: "UI berbasis komponen yang reaktif, modular, dan mudah dipelihara.",
+  },
+  {
+    image: "/assets/skills/tailwindcss.png",
+    name: "Tailwind CSS",
+    category: "frontend",
+    summary: "Styling utility-first untuk membangun desain presisi dan responsif.",
   },
   {
     image: "/assets/skills/bootstrap.png",
-    name: "bootstrap",
-    desc: "Bootstrap adalah framework CSS open-source yang digunakan untuk membangun antarmuka web yang responsif dan mobile-first dengan cepat. Dikembangkan oleh Twitter, Bootstrap menyediakan kumpulan komponen UI siap pakai seperti tombol, form, navigasi, grid sistem, dan lainnya.",
+    name: "Bootstrap",
+    category: "frontend",
+    summary: "Framework CSS klasik dengan grid dan komponen siap pakai yang cepat.",
+  },
+  {
+    image: "/assets/skills/go.png",
+    name: "Go (Golang)",
+    category: "backend",
+    summary: "Bahasa backend performa tinggi, cepat, dan andal untuk layanan modern.",
+  },
+  {
+    image: "/assets/skills/fiber.png",
+    name: "Fiber",
+    category: "backend",
+    summary: "Web framework Go berbasis fasthttp untuk REST API yang ringan dan gesit.",
   },
   {
     image: "/assets/skills/laravel.png",
-    name: "laravel",
-    desc: "Laravel adalah framework PHP open-source yang dirancang untuk pengembangan web dengan sintaks yang elegan dan ekspresif. Laravel mempermudah pembuatan aplikasi web dengan menyediakan fitur seperti routing, ORM (Eloquent), templating (Blade), sistem autentikasi, dan dukungan bawaan untuk RESTful API.",
-  },
-  {
-    image: "/assets/skills/python.png",
-    name: "python",
-    desc: "Python adalah bahasa pemrograman tingkat tinggi yang terkenal karena sintaksnya yang bersih, mudah dibaca, dan mendukung banyak paradigma pemrograman seperti prosedural, berorientasi objek, dan fungsional. Python sangat populer dalam berbagai bidang, termasuk pengembangan web, data science, automasi, kecerdasan buatan, dan scripting.",
+    name: "Laravel",
+    category: "backend",
+    summary: "Framework PHP ekspresif dengan Eloquent ORM dan ekosistem lengkap.",
   },
   {
     image: "/assets/skills/php.png",
     name: "PHP",
-    desc: "PHP (Hypertext Preprocessor) adalah bahasa pemrograman sisi server yang dirancang khusus untuk pengembangan web. PHP berjalan di server dan menghasilkan HTML untuk ditampilkan di browser, serta dapat terintegrasi dengan berbagai basis data seperti MySQL. Meski sempat dianggap kuno, PHP masih banyak digunakan, terutama karena framework populer seperti Laravel dan sistem manajemen konten seperti WordPress.",
+    category: "backend",
+    summary: "Bahasa server-side populer untuk aplikasi web dinamis dan tugas kampus.",
   },
   {
-    image: "/assets/skills/fiber.png",
-    name: "fiber",
-    desc: "Fiber adalah framework web untuk Golang yang dibangun di atas fasthttp — HTTP engine tercepat di Go. Fiber menawarkan performa tinggi dan API yang sederhana, sehingga sangat ideal untuk membuat REST API, aplikasi microservices, atau web backend dengan struktur bersih dan efisien.",
-  },
-  {
-    image: "/assets/skills/react.png",
-    name: "react",
-    desc: "React adalah library JavaScript open-source yang dikembangkan oleh Facebook untuk membangun antarmuka pengguna (UI) berbasis komponen. React memungkinkan pembuatan UI yang dinamis dan efisien dengan menggunakan konsep virtual DOM untuk meminimalkan manipulasi DOM langsung.",
-  },
-  {
-    image: "/assets/skills/tailwindcss.png",
-    name: "tailwindcss",
-    desc: "Tailwind CSS adalah framework utility-first untuk CSS yang memungkinkan kamu membangun desain langsung di markup dengan menggunakan class-class kecil dan terperinci.",
+    image: "/assets/skills/python.png",
+    name: "Python",
+    category: "backend",
+    summary: "Sintaks bersih untuk web backend, automasi, hingga data science & AI.",
   },
   {
     image: "/assets/skills/mysql.png",
     name: "MySQL",
-    desc: "MySQL adalah sistem database relasional yang digunakan untuk menyimpan, mengatur, dan mengambil data secara terstruktur. MySQL sering digunakan dalam aplikasi web dan backend karena cepat, stabil, dan mudah diintegrasikan dengan berbagai bahasa pemrograman seperti PHP, Node.js, Python, dan Go",
+    category: "database",
+    summary: "Database relasional cepat dan stabil untuk penyimpanan data terstruktur.",
   },
 ];
 
+const categories: { value: SkillCategory; label: string }[] = [
+  { value: "all", label: "Semua Stack" },
+  { value: "frontend", label: "Frontend" },
+  { value: "backend", label: "Backend" },
+  { value: "database", label: "Database" },
+];
+
 export default function Skills() {
+  const [activeCategory, setActiveCategory] = useState<SkillCategory>("all");
+
+  const filtered =
+    activeCategory === "all"
+      ? skills
+      : skills.filter((s) => s.category === activeCategory);
+
   return (
-    <div id="expertise" className="py-10 bg-base-300">
-      <div className="container p-6 md:p-10 mx-auto">
-        <div className="flex flex-col justify-between gap-y-3 items-center">
-          <span className="text-3xl">Our Expertise</span>
-          <p>Teknologi-teknologi yang kami kuasai : </p>
+    <section
+      id="expertise"
+      className="py-20 lg:py-28 bg-base-200/60 border-y border-base-300/70"
+    >
+      <div className="container mx-auto px-4 lg:px-8">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+          <div className="space-y-3 max-w-xl">
+            <span className="badge badge-outline badge-accent font-mono text-xs">
+              TECH STACK
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+              Teknologi Modern yang Kami Kuasai
+            </h2>
+            <p className="text-base-content/75 text-sm sm:text-base">
+              Bebas pilih stack sesuai ketentuan mata kuliah atau kebutuhan
+              project-mu.
+            </p>
+          </div>
+
+          <div role="tablist" className="tabs tabs-box bg-base-100 p-1 w-fit">
+            {categories.map((cat) => (
+              <button
+                key={cat.value}
+                type="button"
+                role="tab"
+                onClick={() => setActiveCategory(cat.value)}
+                className={`tab tab-sm font-medium ${
+                  activeCategory === cat.value ? "tab-active" : ""
+                }`}
+              >
+                {cat.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-14 mt-5">
-          {skills.map((s) => (
-            <div key={s.name} className="card bg-base-100 shadow-sm">
-              <figure className="bg-base-200 p-14">
-                <img src={s.image} alt={s.name} />
-              </figure>
-
-              <div className="card-body">
-                <h2 className="card-title capitalize text-2xl md:text-xl">
-                  {s.name}
-                </h2>
-                <p>{s.desc}</p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {filtered.map((skill) => (
+            <div
+              key={skill.name}
+              className="card bg-base-100 border border-base-300 hover:border-primary/50 transition-colors"
+            >
+              <div className="card-body p-5 gap-3">
+                <div className="flex items-center gap-3.5">
+                  <div className="size-12 rounded-xl bg-base-200 border border-base-300 flex items-center justify-center p-2 shrink-0">
+                    <Image
+                      src={skill.image}
+                      alt={skill.name}
+                      width={36}
+                      height={36}
+                      className="size-8 object-contain"
+                    />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-base">{skill.name}</h3>
+                    <span className="badge badge-ghost badge-xs capitalize font-mono">
+                      {skill.category}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs sm:text-sm text-base-content/70 leading-relaxed">
+                  {skill.summary}
+                </p>
               </div>
             </div>
           ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

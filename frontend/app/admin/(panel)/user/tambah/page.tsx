@@ -1,8 +1,10 @@
 "use client";
 
-import axios from "axios";
-import type { FormEvent } from "react";
-import { AxiosAdminAuth } from "@/lib/axios";
+import { Eye, EyeOff, Save } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { type FormEvent, useState } from "react";
+import AdminFormShell from "@/components/admin/AdminFormShell";
+import { adminApi, getErrorMessage } from "@/lib/api";
 import {
   loadingErrorToast,
   loadingSuccessToast,
@@ -10,61 +12,94 @@ import {
 } from "@/lib/toast";
 
 export default function UserTambahPage() {
-  const tambahUser = async (e: FormEvent<HTMLFormElement>) => {
+  const router = useRouter();
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
     const formData = new FormData(e.currentTarget);
-    const body = {
-      username: String(formData.get("username") || ""),
+    const payload = {
+      username: String(formData.get("username") || "").trim(),
       password: String(formData.get("password") || ""),
     };
 
-    const idToast = loadingToast();
+    setSubmitting(true);
+    const idToast = loadingToast("Menyimpan akun mahasiswa...");
     try {
-      const res = await AxiosAdminAuth.post("/admin/user", body);
-      loadingSuccessToast(idToast, res.data);
-    } catch (error: unknown) {
-      const message =
-        axios.isAxiosError(error) && typeof error.response?.data === "string"
-          ? error.response.data
-          : "something went wrong, segera hubungi backend";
-      loadingErrorToast(idToast, message);
-      console.log(error);
+      const msg = await adminApi.createUser(payload);
+      loadingSuccessToast(idToast, msg || "Akun mahasiswa berhasil dibuat");
+      router.push("/admin/user");
+    } catch (error) {
+      loadingErrorToast(
+        idToast,
+        getErrorMessage(error, "Gagal menambahkan mahasiswa")
+      );
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-full gap-y-9">
-      <h3 className="text-3xl font-bold">Tambah User</h3>
-      <form
-        onSubmit={tambahUser}
-        className="flex flex-col items-center w-2/5 gap-y-4"
-      >
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Username</label>
+    <AdminFormShell
+      title="Tambah Akun Mahasiswa"
+      description="Buat kredensial baru agar mahasiswa bisa memantau progress dan menonton video tutorial."
+      backHref="/admin/user"
+      backLabel="Kembali ke Daftar Mahasiswa"
+    >
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <fieldset className="fieldset">
+          <legend className="fieldset-legend">Username</legend>
           <input
             name="username"
             type="text"
-            className="input w-full"
+            placeholder="Contoh: budi_santoso"
+            className="input w-full bg-base-100"
             autoComplete="off"
             required
           />
-        </div>
+        </fieldset>
 
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Password</label>
-          <input
-            name="password"
-            type="password"
-            className="input w-full"
-            autoComplete="off"
-            required
-          />
-        </div>
+        <fieldset className="fieldset">
+          <legend className="fieldset-legend">Password</legend>
+          <label className="input w-full bg-base-100">
+            <input
+              name="password"
+              type={showPassword ? "text" : "password"}
+              placeholder="Masukkan password awal"
+              autoComplete="off"
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((p) => !p)}
+              className="btn btn-ghost btn-xs btn-circle"
+              aria-label="Toggle password"
+            >
+              {showPassword ? (
+                <EyeOff className="size-4" />
+              ) : (
+                <Eye className="size-4" />
+              )}
+            </button>
+          </label>
+        </fieldset>
 
-        <button type="submit" className="btn btn-accent">
-          Submit
-        </button>
+        <div className="flex justify-end pt-2">
+          <button
+            type="submit"
+            disabled={submitting}
+            className="btn btn-primary gap-2"
+          >
+            {submitting ? (
+              <span className="loading loading-spinner loading-sm" />
+            ) : (
+              <Save className="size-4" />
+            )}
+            Simpan Akun
+          </button>
+        </div>
       </form>
-    </div>
+    </AdminFormShell>
   );
 }

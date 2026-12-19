@@ -1,9 +1,12 @@
 "use client";
 
-import axios from "axios";
+import { Save } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { AxiosAdminAuth } from "@/lib/axios";
+import AdminFormShell from "@/components/admin/AdminFormShell";
+import { adminApi, getErrorMessage } from "@/lib/api";
 import {
+  errorToast,
   loadingErrorToast,
   loadingSuccessToast,
   loadingToast,
@@ -11,77 +14,107 @@ import {
 import type { UserType } from "@/types/user";
 
 export default function StepTambahPage() {
+  const router = useRouter();
   const [users, setUsers] = useState<UserType[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    AxiosAdminAuth.get("/admin/users")
-      .then((res) => {
-        setUsers(res.data.data || []);
-      })
+    const controller = new AbortController();
+    adminApi
+      .getUsers(controller.signal)
+      .then((data) => setUsers(data))
       .catch((err) => {
-        console.log(err);
-      });
+        if ((err as Error).name !== "AbortError") {
+          errorToast(getErrorMessage(err, "Gagal memuat daftar mahasiswa"));
+        }
+      })
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
   }, []);
 
-  const tambahStep = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
     const formData = new FormData(e.currentTarget);
-    const body = {
-      id_user: parseInt(String(formData.get("id_user") || "0"), 10),
-      name: String(formData.get("name") || ""),
+    const payload = {
+      id_user: Number.parseInt(String(formData.get("id_user") || "0"), 10),
+      name: String(formData.get("name") || "").trim(),
     };
 
-    const idToast = loadingToast();
+    setSubmitting(true);
+    const idToast = loadingToast("Menyimpan milestone step...");
     try {
-      const res = await AxiosAdminAuth.post("/admin/step", body);
-      loadingSuccessToast(idToast, res.data);
-    } catch (error: unknown) {
-      const message =
-        axios.isAxiosError(error) && typeof error.response?.data === "string"
-          ? error.response.data
-          : "something went wrong, segera hubungi backend";
-      loadingErrorToast(idToast, message);
-      console.log(error);
+      const msg = await adminApi.createStep(payload);
+      loadingSuccessToast(idToast, msg || "Step berhasil ditambahkan");
+      router.push("/admin/step");
+    } catch (error) {
+      loadingErrorToast(
+        idToast,
+        getErrorMessage(error, "Gagal menambahkan step")
+      );
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-full gap-y-9">
-      <h3 className="text-3xl font-bold">Tambah Step</h3>
-      <form
-        onSubmit={tambahStep}
-        className="flex flex-col items-center w-2/5 gap-y-4"
-      >
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">ID User</label>
-          <select
-            name="id_user"
-            className="select w-full"
-            autoComplete="off"
-            required
-          >
-            {users.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.username}
-              </option>
-            ))}
-          </select>
+    <AdminFormShell
+      title="Tambah Milestone Step"
+      description="Tambahkan tahapan pengerjaan baru pada project mahasiswa."
+      backHref="/admin/step"
+      backLabel="Kembali ke Daftar Step"
+    >
+      {loading ? (
+        <div className="space-y-4">
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-12 w-full" />
         </div>
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Name</label>
-          <input
-            name="name"
-            type="text"
-            className="input w-full"
-            autoComplete="off"
-            required
-          />
-        </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Mahasiswa</legend>
+            <select
+              name="id_user"
+              className="select w-full bg-base-100"
+              required
+            >
+              {users.map((u) => (
+                <option key={u.id} value={u.id}>
+                  @{u.username}
+                </option>
+              ))}
+            </select>
+          </fieldset>
 
-        <button type="submit" className="btn btn-accent">
-          Submit
-        </button>
-      </form>
-    </div>
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Nama Milestone</legend>
+            <input
+              name="name"
+              type="text"
+              placeholder="Contoh: Setup Database & Migrasi"
+              className="input w-full bg-base-100"
+              autoComplete="off"
+              required
+            />
+          </fieldset>
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="submit"
+              disabled={submitting || users.length === 0}
+              className="btn btn-primary gap-2"
+            >
+              {submitting ? (
+                <span className="loading loading-spinner loading-sm" />
+              ) : (
+                <Save className="size-4" />
+              )}
+              Simpan Step
+            </button>
+          </div>
+        </form>
+      )}
+    </AdminFormShell>
   );
 }

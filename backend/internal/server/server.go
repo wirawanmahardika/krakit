@@ -7,6 +7,7 @@ import (
 
 	"krakit-backend/internal/config"
 	"krakit-backend/internal/modules/auth"
+	"krakit-backend/internal/modules/overview"
 	"krakit-backend/internal/modules/step"
 	"krakit-backend/internal/modules/tutorial"
 	"krakit-backend/internal/modules/tutorialtambahan"
@@ -49,6 +50,7 @@ func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) (*
 	stepModule := step.NewModule(db)
 	tutorialModule := tutorial.NewModule(db, blobStorage)
 	tutorialTambahanModule := tutorialtambahan.NewModule(db)
+	overviewModule := overview.NewModule(db, blobStorage)
 
 	// Public routes
 	authModule.RegisterRoutes(app)
@@ -63,6 +65,7 @@ func New(cfg *config.AppConfig, db *gorm.DB, blobStorage storage.BlobStorage) (*
 	stepModule.RegisterRoutes(authenticated, admin)
 	tutorialModule.RegisterRoutes(authenticated, admin)
 	tutorialTambahanModule.RegisterRoutes(authenticated, admin)
+	overviewModule.RegisterRoutes(authenticated, admin)
 
 	return app, nil
 }

@@ -1,11 +1,108 @@
 @import "tailwindcss";
 
 @plugin "daisyui" {
-  themes: dark --default;
+  themes: false;
+}
+
+@plugin "daisyui/theme" {
+  name: "krakit-dark";
+  default: true;
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: oklch(17.5% 0.028 261.69);
+  --color-base-200: oklch(21.5% 0.032 262.1);
+  --color-base-300: oklch(26.5% 0.036 262.8);
+  --color-base-content: oklch(96.5% 0.012 248);
+  --color-primary: oklch(60.5% 0.228 276.5);
+  --color-primary-content: oklch(98.5% 0.008 276.5);
+  --color-secondary: oklch(64.5% 0.215 298);
+  --color-secondary-content: oklch(98.5% 0.008 298);
+  --color-accent: oklch(78.5% 0.148 208);
+  --color-accent-content: oklch(16% 0.035 215);
+  --color-neutral: oklch(24% 0.032 262);
+  --color-neutral-content: oklch(92% 0.015 255);
+  --color-info: oklch(71% 0.155 232);
+  --color-info-content: oklch(16% 0.03 232);
+  --color-success: oklch(71% 0.175 160);
+  --color-success-content: oklch(16% 0.035 160);
+  --color-warning: oklch(79% 0.17 75);
+  --color-warning-content: oklch(18% 0.04 75);
+  --color-error: oklch(65% 0.215 18);
+  --color-error-content: oklch(98% 0.01 18);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+
+@plugin "daisyui/theme" {
+  name: "krakit-light";
+  default: false;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: oklch(99% 0.004 255);
+  --color-base-200: oklch(96% 0.009 255);
+  --color-base-300: oklch(91.5% 0.016 255);
+  --color-base-content: oklch(21% 0.034 264);
+  --color-primary: oklch(52% 0.235 276.5);
+  --color-primary-content: oklch(99% 0.005 276.5);
+  --color-secondary: oklch(56% 0.215 298);
+  --color-secondary-content: oklch(99% 0.005 298);
+  --color-accent: oklch(61% 0.145 208);
+  --color-accent-content: oklch(99% 0.005 208);
+  --color-neutral: oklch(24% 0.032 262);
+  --color-neutral-content: oklch(96% 0.01 255);
+  --color-info: oklch(59% 0.16 232);
+  --color-info-content: oklch(99% 0.005 232);
+  --color-success: oklch(57% 0.165 160);
+  --color-success-content: oklch(99% 0.005 160);
+  --color-warning: oklch(72% 0.17 75);
+  --color-warning-content: oklch(20% 0.04 75);
+  --color-error: oklch(58% 0.22 22);
+  --color-error-content: oklch(99% 0.005 22);
+  --radius-selector: 0.5rem;
+  --radius-field: 0.5rem;
+  --radius-box: 1rem;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 1;
+  --noise: 0;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  }
+
+  code,
+  pre,
+  kbd,
+  .font-mono {
+    font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  }
 }
 
 @layer utilities {
-  .hero-bg {
-    background-image: url("/hero.jpg");
+  .bg-grid-pattern {
+    background-image:
+      linear-gradient(to right, color-mix(in oklch, var(--color-base-content) 6%, transparent) 1px, transparent 1px),
+      linear-gradient(to bottom, color-mix(in oklch, var(--color-base-content) 6%, transparent) 1px, transparent 1px);
+    background-size: 36px 36px;
+  }
+
+  .bg-hero-glow {
+    background-image:
+      radial-gradient(60% 50% at 20% 15%, color-mix(in oklch, var(--color-primary) 24%, transparent), transparent 70%),
+      radial-gradient(50% 45% at 85% 25%, color-mix(in oklch, var(--color-accent) 18%, transparent), transparent 70%);
+  }
+
+  .glass-surface {
+    background-color: color-mix(in oklch, var(--color-base-100) 80%, transparent);
+    backdrop-filter: blur(14px);
   }
 }

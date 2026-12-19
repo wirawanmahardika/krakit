@@ -1,10 +1,12 @@
 "use client";
 
-import axios from "axios";
-import { useParams } from "next/navigation";
+import { Save } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { AxiosAdminAuth } from "@/lib/axios";
+import AdminFormShell from "@/components/admin/AdminFormShell";
+import { adminApi, getErrorMessage } from "@/lib/api";
 import {
+  errorToast,
   loadingErrorToast,
   loadingSuccessToast,
   loadingToast,
@@ -13,77 +15,105 @@ import type { TutorialTambahanType } from "@/types/tutorialTambahan";
 
 export default function TutorialTambahanUpdatePage() {
   const { id } = useParams<{ id: string }>();
-  const [tutorial, setTutorial] = useState<TutorialTambahanType>();
+  const router = useRouter();
+  const [resource, setResource] = useState<TutorialTambahanType | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!id) return;
-    AxiosAdminAuth.get("/admin/tutorial-tambahan/" + id)
-      .then((res) => {
-        setTutorial(res.data.data);
-      })
+    const controller = new AbortController();
+    adminApi
+      .getResource(id, controller.signal)
+      .then((data) => setResource(data))
       .catch((err) => {
-        console.log(err);
-      });
+        if ((err as Error).name !== "AbortError") {
+          errorToast(getErrorMessage(err, "Gagal memuat data referensi"));
+        }
+      })
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
   }, [id]);
 
-  const updateTutorialTambahan = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting || !id) return;
     const formData = new FormData(e.currentTarget);
-    const body = {
-      name: String(formData.get("name") || ""),
-      link: String(formData.get("link") || ""),
+    const payload = {
+      name: String(formData.get("name") || "").trim(),
+      link: String(formData.get("link") || "").trim(),
     };
 
-    const idToast = loadingToast();
+    setSubmitting(true);
+    const idToast = loadingToast("Memperbarui referensi belajar...");
     try {
-      const res = await AxiosAdminAuth.patch(
-        "/admin/tutorial-tambahan/update/" + id,
-        body
+      const msg = await adminApi.updateResource(id, payload);
+      loadingSuccessToast(idToast, msg || "Referensi berhasil diperbarui");
+      router.push("/admin/tutorial-tambahan");
+    } catch (error) {
+      loadingErrorToast(
+        idToast,
+        getErrorMessage(error, "Gagal memperbarui referensi")
       );
-      loadingSuccessToast(idToast, res.data);
-    } catch (error: unknown) {
-      const message =
-        axios.isAxiosError(error) && typeof error.response?.data === "string"
-          ? error.response.data
-          : "something went wrong, segera hubungi backend";
-      loadingErrorToast(idToast, message);
-      console.log(error);
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-full gap-y-9">
-      <h3 className="text-3xl font-bold">Update Tutorial Tambahan</h3>
-      <form
-        onSubmit={updateTutorialTambahan}
-        className="flex flex-col items-center w-2/5 gap-y-4"
-      >
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Name</label>
-          <input
-            defaultValue={tutorial?.name}
-            name="name"
-            type="text"
-            className="input w-full"
-            autoComplete="off"
-            required
-          />
+    <AdminFormShell
+      title="Edit Referensi Belajar"
+      description="Perbarui judul atau URL tautan referensi."
+      backHref="/admin/tutorial-tambahan"
+      backLabel="Kembali ke Daftar Referensi"
+    >
+      {loading ? (
+        <div className="space-y-4">
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-12 w-full" />
         </div>
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Link</label>
-          <input
-            defaultValue={tutorial?.link}
-            name="link"
-            type="text"
-            className="input w-full"
-            autoComplete="off"
-            required
-          />
-        </div>
-        <button type="submit" className="btn btn-accent">
-          Submit
-        </button>
-      </form>
-    </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Judul Referensi</legend>
+            <input
+              defaultValue={resource?.name}
+              name="name"
+              type="text"
+              className="input w-full bg-base-100"
+              autoComplete="off"
+              required
+            />
+          </fieldset>
+
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">URL Tautan</legend>
+            <input
+              defaultValue={resource?.link}
+              name="link"
+              type="url"
+              className="input w-full bg-base-100"
+              autoComplete="off"
+              required
+            />
+          </fieldset>
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn btn-primary gap-2"
+            >
+              {submitting ? (
+                <span className="loading loading-spinner loading-sm" />
+              ) : (
+                <Save className="size-4" />
+              )}
+              Simpan Perubahan
+            </button>
+          </div>
+        </form>
+      )}
+    </AdminFormShell>
   );
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import axios from "axios";
-import { useParams } from "next/navigation";
+import { Save } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { AxiosAdminAuth } from "@/lib/axios";
+import AdminFormShell from "@/components/admin/AdminFormShell";
+import { adminApi, getErrorMessage } from "@/lib/api";
 import {
+  errorToast,
   loadingErrorToast,
   loadingSuccessToast,
   loadingToast,
@@ -13,74 +15,106 @@ import type { StepType } from "@/types/step";
 
 export default function StepUpdatePage() {
   const { id } = useParams<{ id: string }>();
-  const [step, setStep] = useState<StepType>();
+  const router = useRouter();
+  const [step, setStep] = useState<StepType | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!id) return;
-    AxiosAdminAuth.get("/step/" + id)
-      .then((res) => {
-        setStep(res.data.data);
+    const controller = new AbortController();
+    adminApi
+      .getStep(id, controller.signal)
+      .then((data) => setStep(data))
+      .catch((err) => {
+        if ((err as Error).name !== "AbortError") {
+          errorToast(getErrorMessage(err, "Gagal memuat data step"));
+        }
       })
-      .catch((err) => console.log(err));
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
   }, [id]);
 
-  const updateStep = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting || !id) return;
     const formData = new FormData(e.currentTarget);
-    const body = {
-      name: String(formData.get("name") || ""),
+    const payload = {
+      name: String(formData.get("name") || "").trim(),
       status: formData.get("status") === "true",
     };
 
-    const idToast = loadingToast();
+    setSubmitting(true);
+    const idToast = loadingToast("Memperbarui milestone step...");
     try {
-      const res = await AxiosAdminAuth.patch("/admin/step/update/" + id, body);
-      loadingSuccessToast(idToast, res.data);
-    } catch (error: unknown) {
-      const message =
-        axios.isAxiosError(error) && typeof error.response?.data === "string"
-          ? error.response.data
-          : "something went wrong, segera hubungi backend";
-      loadingErrorToast(idToast, message);
-      console.log(error);
+      const msg = await adminApi.updateStep(id, payload);
+      loadingSuccessToast(idToast, msg || "Step berhasil diperbarui");
+      router.push("/admin/step");
+    } catch (error) {
+      loadingErrorToast(
+        idToast,
+        getErrorMessage(error, "Gagal memperbarui step")
+      );
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-full gap-y-9">
-      <h3 className="text-3xl font-bold">Update Step</h3>
-      <form
-        onSubmit={updateStep}
-        className="flex flex-col items-center w-2/5 gap-y-4"
-      >
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Name</label>
-          <input
-            defaultValue={step?.name}
-            name="name"
-            type="text"
-            className="input w-full"
-          />
+    <AdminFormShell
+      title="Edit Milestone Step"
+      description="Ubah nama milestone atau perbarui status penyelesaiannya."
+      backHref="/admin/step"
+      backLabel="Kembali ke Daftar Step"
+    >
+      {loading ? (
+        <div className="space-y-4">
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-12 w-full" />
         </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Nama Milestone</legend>
+            <input
+              defaultValue={step?.name}
+              name="name"
+              type="text"
+              className="input w-full bg-base-100"
+              required
+            />
+          </fieldset>
 
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Status</label>
-          {step && (
-            <select
-              defaultValue={step.status ? "true" : "false"}
-              name="status"
-              className="select w-full"
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Status Pengerjaan</legend>
+            {step && (
+              <select
+                defaultValue={step.status ? "true" : "false"}
+                name="status"
+                className="select w-full bg-base-100"
+              >
+                <option value="false">Belum Selesai (Proses)</option>
+                <option value="true">Selesai</option>
+              </select>
+            )}
+          </fieldset>
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn btn-primary gap-2"
             >
-              <option value="false">Belum Selesai</option>
-              <option value="true">Selesai</option>
-            </select>
-          )}
-        </div>
-
-        <button type="submit" className="btn btn-accent">
-          Submit
-        </button>
-      </form>
-    </div>
+              {submitting ? (
+                <span className="loading loading-spinner loading-sm" />
+              ) : (
+                <Save className="size-4" />
+              )}
+              Simpan Perubahan
+            </button>
+          </div>
+        </form>
+      )}
+    </AdminFormShell>
   );
 }

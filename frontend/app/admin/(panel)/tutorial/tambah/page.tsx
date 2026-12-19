@@ -1,9 +1,13 @@
 "use client";
 
-import axios from "axios";
+import { Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { AxiosAdminAuth } from "@/lib/axios";
+import AdminFormShell from "@/components/admin/AdminFormShell";
+import { adminApi, getErrorMessage } from "@/lib/api";
+import { formatFileSize } from "@/lib/format";
 import {
+  errorToast,
   loadingErrorToast,
   loadingSuccessToast,
   loadingToast,
@@ -11,99 +15,168 @@ import {
 import type { StepType } from "@/types/step";
 
 export default function TutorialTambahPage() {
+  const router = useRouter();
   const [steps, setSteps] = useState<StepType[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [thumbInfo, setThumbInfo] = useState("");
+  const [videoInfo, setVideoInfo] = useState("");
 
   useEffect(() => {
-    AxiosAdminAuth.get("/admin/steps")
-      .then((res) => {
-        setSteps(res.data.data || []);
-      })
+    const controller = new AbortController();
+    adminApi
+      .getSteps(controller.signal)
+      .then((data) => setSteps(data))
       .catch((err) => {
-        console.log(err);
-      });
+        if ((err as Error).name !== "AbortError") {
+          errorToast(getErrorMessage(err, "Gagal memuat daftar step"));
+        }
+      })
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
   }, []);
 
-  const tambahTutorial = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting) return;
     const formData = new FormData(e.currentTarget);
-    const idToast = loadingToast();
 
+    setSubmitting(true);
+    const idToast = loadingToast("Mengunggah video & thumbnail...");
     try {
-      const res = await AxiosAdminAuth.post("/admin/tutorial", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
-      loadingSuccessToast(idToast, res.data);
-    } catch (error: unknown) {
-      const message =
-        axios.isAxiosError(error) && typeof error.response?.data === "string"
-          ? error.response.data
-          : "something went wrong, segera hubungi backend";
-      loadingErrorToast(idToast, message);
-      console.log(error);
+      const msg = await adminApi.createTutorial(formData);
+      loadingSuccessToast(idToast, msg || "Tutorial berhasil diunggah");
+      router.push("/admin/tutorial");
+    } catch (error) {
+      loadingErrorToast(
+        idToast,
+        getErrorMessage(error, "Gagal mengunggah tutorial")
+      );
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-full gap-y-9">
-      <h3 className="text-3xl font-bold">Tambah Tutorial</h3>
-      <form
-        onSubmit={tambahTutorial}
-        encType="multipart/form-data"
-        className="flex flex-col items-center w-2/5 gap-y-4"
-      >
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">ID Step</label>
-          <select name="id_step" className="select w-full" required>
-            {steps.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.id + ": " + s.name}
-              </option>
-            ))}
-          </select>
+    <AdminFormShell
+      title="Upload Video Tutorial"
+      description="Unggah video penjelasan khusus beserta thumbnail untuk milestone terkait."
+      backHref="/admin/tutorial"
+      backLabel="Kembali ke Daftar Tutorial"
+    >
+      {loading ? (
+        <div className="space-y-4">
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-28 w-full" />
         </div>
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Name</label>
-          <input
-            name="name"
-            type="text"
-            className="input w-full"
-            autoComplete="off"
-            required
-          />
-        </div>
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Thumbnail</label>
-          <input
-            name="thumbnail"
-            type="file"
-            className="file-input w-full"
-            autoComplete="off"
-            required
-          />
-        </div>
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Video</label>
-          <input
-            name="video"
-            type="file"
-            className="file-input w-full"
-            autoComplete="off"
-            required
-          />
-        </div>
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Description</label>
-          <textarea
-            name="description"
-            rows={5}
-            className="textarea w-full"
-            required
-          />
-        </div>
-        <button type="submit" className="btn btn-accent">
-          Submit
-        </button>
-      </form>
-    </div>
+      ) : (
+        <form
+          onSubmit={handleSubmit}
+          encType="multipart/form-data"
+          className="space-y-4"
+        >
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Milestone Step</legend>
+            <select
+              name="id_step"
+              className="select w-full bg-base-100"
+              required
+            >
+              {steps.map((s) => (
+                <option key={s.id} value={s.id}>
+                  #{s.id} — {s.name}
+                  {s.user?.username ? ` (@${s.user.username})` : ""}
+                </option>
+              ))}
+            </select>
+          </fieldset>
+
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Judul Tutorial</legend>
+            <input
+              name="name"
+              type="text"
+              placeholder="Contoh: Implementasi JWT Auth Middleware"
+              className="input w-full bg-base-100"
+              autoComplete="off"
+              required
+            />
+          </fieldset>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <fieldset className="fieldset">
+              <legend className="fieldset-legend">Thumbnail (Gambar)</legend>
+              <input
+                name="thumbnail"
+                type="file"
+                accept="image/*"
+                className="file-input w-full bg-base-100"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  setThumbInfo(
+                    file ? `${file.name} (${formatFileSize(file.size)})` : ""
+                  );
+                }}
+                required
+              />
+              {thumbInfo && (
+                <p className="label text-xs text-accent font-mono truncate">
+                  {thumbInfo}
+                </p>
+              )}
+            </fieldset>
+
+            <fieldset className="fieldset">
+              <legend className="fieldset-legend">Video (MP4)</legend>
+              <input
+                name="video"
+                type="file"
+                accept="video/*"
+                className="file-input w-full bg-base-100"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  setVideoInfo(
+                    file ? `${file.name} (${formatFileSize(file.size)})` : ""
+                  );
+                }}
+                required
+              />
+              {videoInfo && (
+                <p className="label text-xs text-accent font-mono truncate">
+                  {videoInfo}
+                </p>
+              )}
+            </fieldset>
+          </div>
+
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Deskripsi Materi</legend>
+            <textarea
+              name="description"
+              rows={4}
+              placeholder="Ringkasan poin-poin penting yang dibahas dalam video..."
+              className="textarea w-full bg-base-100"
+              required
+            />
+          </fieldset>
+
+          <div className="flex justify-end pt-2">
+            <button
+              type="submit"
+              disabled={submitting || steps.length === 0}
+              className="btn btn-primary gap-2"
+            >
+              {submitting ? (
+                <span className="loading loading-spinner loading-sm" />
+              ) : (
+                <Upload className="size-4" />
+              )}
+              Unggah Tutorial
+            </button>
+          </div>
+        </form>
+      )}
+    </AdminFormShell>
   );
 }

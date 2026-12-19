@@ -1,97 +1,93 @@
 "use client";
 
-import { Menu } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import BrandLogo from "@/components/BrandLogo";
+import ThemeToggle from "@/components/ThemeToggle";
+
+const navLinks = [
+  { href: "#why-us", label: "Keunggulan" },
+  { href: "#pricing", label: "Harga" },
+  { href: "#how-to-order", label: "Cara Order" },
+  { href: "#expertise", label: "Teknologi" },
+  { href: "#contact", label: "Kontak" },
+];
 
 export default function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <div className="bg-base-100 w-full sticky top-0 z-50 md:border-none border-b border-gray-700">
-      <nav className="container mx-auto navbar h-1/12 shrink-0 px-4 md:px-0">
-        <div className="flex-1">
-          <Link href="/" className="btn btn-ghost px-2">
+    <header className="sticky top-0 z-40 glass-surface border-b border-base-300/80">
+      <nav
+        aria-label="Navigasi utama"
+        className="container mx-auto navbar px-4 lg:px-8 min-h-16"
+      >
+        <div className="navbar-start">
+          <Link href="/" className="btn btn-ghost px-2 hover:bg-transparent">
             <BrandLogo size="md" />
           </Link>
         </div>
-        <div className="hidden md:block flex-none">
-          <ul className="menu menu-horizontal px-1 items-center gap-1">
-            <li>
-              <a href="#why-us">Why Us</a>
-            </li>
-            <li>
-              <a href="#pricing">Pricing</a>
-            </li>
-            <li>
-              <a href="#how-to-order">How To Order</a>
-            </li>
-            <li>
-              <a href="#expertise">Our Expertise</a>
-            </li>
-            <li>
-              <a href="#contact">Contact</a>
-            </li>
-            <li>
-              <Link href="/login" className="btn btn-primary btn-sm ml-2">
-                Login
-              </Link>
-            </li>
+
+        <div className="navbar-center hidden md:flex">
+          <ul className="menu menu-horizontal gap-1 px-1 text-sm font-medium">
+            {navLinks.map((item) => (
+              <li key={item.href}>
+                <a
+                  href={item.href}
+                  className="text-base-content/75 hover:text-base-content"
+                >
+                  {item.label}
+                </a>
+              </li>
+            ))}
           </ul>
         </div>
 
-        <button
-          type="button"
-          aria-label="Toggle Menu"
-          onClick={() => setIsOpen((p) => !p)}
-          className="px-2 py-1 rounded-md btn md:hidden block"
-        >
-          <Menu size={30} />
-        </button>
+        <div className="navbar-end gap-2">
+          <ThemeToggle />
+          <Link
+            href="/login"
+            className="btn btn-primary btn-sm hidden md:inline-flex gap-1.5"
+          >
+            Masuk Dashboard
+            <ArrowRight className="size-3.5" />
+          </Link>
+          <button
+            type="button"
+            aria-label={isOpen ? "Tutup menu" : "Buka menu"}
+            aria-expanded={isOpen}
+            onClick={() => setIsOpen((prev) => !prev)}
+            className="btn btn-ghost btn-square btn-sm md:hidden"
+          >
+            {isOpen ? <X className="size-5" /> : <Menu className="size-5" />}
+          </button>
+        </div>
       </nav>
 
-      <div
-        style={{ transition: "height linear .3s" }}
-        className={`absolute bg-base-300 left-0 top-full right-0 z-50 overflow-hidden ${isOpen ? "h-64" : "h-0"}`}
-      >
-        <ul className="flex flex-col justify-around gap-y-3 h-64 p-4">
-          <li>
-            <a href="#why-us" onClick={() => setIsOpen(false)}>
-              Why Us
-            </a>
-          </li>
-          <li>
-            <a href="#pricing" onClick={() => setIsOpen(false)}>
-              Pricing
-            </a>
-          </li>
-          <li>
-            <a href="#how-to-order" onClick={() => setIsOpen(false)}>
-              How To Order
-            </a>
-          </li>
-          <li>
-            <a href="#expertise" onClick={() => setIsOpen(false)}>
-              Our Expertise
-            </a>
-          </li>
-          <li>
-            <a href="#contact" onClick={() => setIsOpen(false)}>
-              Contact
-            </a>
-          </li>
-          <li>
+      {isOpen && (
+        <div className="md:hidden border-t border-base-300 bg-base-200 px-4 py-4">
+          <ul className="menu w-full gap-1 p-0">
+            {navLinks.map((item) => (
+              <li key={item.href}>
+                <a href={item.href} onClick={() => setIsOpen(false)}>
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 pt-3 border-t border-base-300">
             <Link
               href="/login"
               onClick={() => setIsOpen(false)}
-              className="btn btn-primary btn-sm w-fit"
+              className="btn btn-primary btn-block btn-sm gap-1.5"
             >
-              Login
+              Masuk Dashboard
+              <ArrowRight className="size-3.5" />
             </Link>
-          </li>
-        </ul>
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </header>
   );
 }

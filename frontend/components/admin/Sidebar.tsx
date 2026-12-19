@@ -1,173 +1,112 @@
 "use client";
 
 import {
-  ArrowLeft,
   BarChart3,
-  Book,
+  BookOpen,
+  ExternalLink,
   Footprints,
   LibraryBig,
   LogOut,
   Users,
 } from "lucide-react";
-import { motion } from "framer-motion";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import BrandLogo from "@/components/BrandLogo";
-import { logoutSession } from "@/lib/axios";
+import ThemeToggle from "@/components/ThemeToggle";
+import { logoutSession } from "@/lib/api";
 import ModalConfirmation, { openModal } from "./Modal";
 
-type NavItem = {
-  title: string;
-  icon: ReactNode;
-  to?: string;
-  navs?: { name: string; to: string }[];
-};
+const navigations = [
+  { title: "Dashboard", to: "/admin", icon: BarChart3, exact: true },
+  { title: "Mahasiswa", to: "/admin/user", icon: Users, exact: false },
+  { title: "Milestone Steps", to: "/admin/step", icon: Footprints, exact: false },
+  { title: "Video Tutorial", to: "/admin/tutorial", icon: BookOpen, exact: false },
+  {
+    title: "Referensi Belajar",
+    to: "/admin/tutorial-tambahan",
+    icon: LibraryBig,
+    exact: false,
+  },
+];
 
 export default function AdminSidebar() {
+  const pathname = usePathname();
   const router = useRouter();
-  const navigations: NavItem[] = [
-    {
-      title: "Dashboard",
-      to: "/admin",
-      icon: <BarChart3 />,
-    },
-    {
-      title: "Users",
-      to: "/admin/user",
-      icon: <Users />,
-    },
-    {
-      title: "Steps",
-      to: "/admin/step",
-      icon: <Footprints />,
-    },
-    {
-      title: "Tutorials",
-      to: "/admin/tutorial",
-      icon: <Book />,
-    },
-    {
-      title: "Tutorial Tambahan",
-      to: "/admin/tutorial-tambahan",
-      icon: <LibraryBig />,
-    },
-  ];
 
-  const logout = async () => {
+  const handleLogout = async () => {
     await logoutSession();
     router.push("/admin/login");
   };
 
+  const closeMobileDrawer = () => {
+    const toggle = document.getElementById(
+      "admin-drawer"
+    ) as HTMLInputElement | null;
+    if (toggle) toggle.checked = false;
+  };
+
   return (
-    <div className="shrink-0 basis-1/6 h-full bg-base-200 flex flex-col">
-      <div className="p-3 bg-base-300 flex items-center justify-center">
-        <BrandLogo size="sm" suffix="Admin" />
+    <aside className="w-68 min-h-full bg-base-200 border-r border-base-300 flex flex-col">
+      <div className="h-16 px-4 border-b border-base-300 flex items-center justify-between">
+        <Link href="/admin" onClick={closeMobileDrawer}>
+          <BrandLogo size="sm" suffix="Admin" />
+        </Link>
+        <ThemeToggle />
       </div>
 
-      {navigations.map((n, i) => {
-        if (n.navs) {
-          return (
-            <NavDropDown key={i} title={n.title} navigations={n.navs} />
-          );
-        }
-        if (n.to) {
-          return <Nav key={i} icon={n.icon} title={n.title} to={n.to} />;
-        }
-        return null;
-      })}
+      <div className="p-3 flex-1 overflow-y-auto">
+        <p className="px-3 pb-2 text-[11px] font-mono uppercase tracking-wider text-base-content/50">
+          Manajemen Platform
+        </p>
+        <ul className="menu w-full gap-1 p-0">
+          {navigations.map((item) => {
+            const Icon = item.icon;
+            const active = item.exact
+              ? pathname === item.to
+              : pathname === item.to || pathname.startsWith(`${item.to}/`);
+            return (
+              <li key={item.to}>
+                <Link
+                  href={item.to}
+                  onClick={closeMobileDrawer}
+                  className={`gap-3 py-2.5 font-medium ${
+                    active ? "menu-active" : ""
+                  }`}
+                >
+                  <Icon className="size-4 shrink-0" />
+                  <span>{item.title}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
 
-      <div
-        onClick={() => openModal("navbar-modal")}
-        className="bg-base-300 p-4 cursor-pointer hover:bg-base-100 mt-auto"
-      >
-        <div className="flex gap-x-2 items-center justify-center">
-          <LogOut />
-          <span className="font-semibold">Logout</span>
-        </div>
+      <div className="p-3 border-t border-base-300 space-y-1">
+        <Link
+          href="/"
+          className="btn btn-ghost btn-sm btn-block justify-start gap-2.5 text-base-content/75"
+        >
+          <ExternalLink className="size-4" />
+          Lihat Landing Page
+        </Link>
+        <button
+          type="button"
+          onClick={() => openModal("admin-logout-modal")}
+          className="btn btn-ghost btn-sm btn-block justify-start gap-2.5 text-error"
+        >
+          <LogOut className="size-4" />
+          Keluar Admin
+        </button>
       </div>
 
       <ModalConfirmation
-        id="navbar-modal"
-        message="Yakin ingin logout?"
-        clickAction={logout}
+        id="admin-logout-modal"
+        title="Keluar dari Admin Console?"
+        message="Sesi administrator akan diakhiri dan kamu akan diarahkan ke halaman login admin."
+        confirmLabel="Ya, Keluar"
+        clickAction={handleLogout}
       />
-    </div>
+    </aside>
   );
 }
-
-const Nav = ({
-  title,
-  to,
-  icon,
-}: {
-  title: string;
-  to: string;
-  icon: ReactNode;
-}) => {
-  return (
-    <Link
-      href={to}
-      className="bg-base-300 p-2 cursor-pointer hover:bg-base-100"
-    >
-      <div className="flex gap-x-2 items-center">
-        {icon}
-        <span className="font-semibold mr-auto">{title}</span>
-      </div>
-    </Link>
-  );
-};
-
-const NavDropDown = ({
-  title,
-  navigations,
-}: {
-  title: string;
-  navigations: { name: string; to: string }[];
-}) => {
-  const [open, setOpen] = useState(false);
-
-  let height = "0";
-  switch (navigations.length) {
-    case 1:
-      height = "2.5rem";
-      break;
-    case 2:
-      height = "4.5rem";
-      break;
-    case 3:
-      height = "6rem";
-      break;
-    default:
-      break;
-  }
-
-  return (
-    <>
-      <div className="bg-base-300 p-2 cursor-pointer hover:bg-base-100">
-        <div
-          onClick={() => setOpen((p) => !p)}
-          className="flex gap-x-2 items-center"
-        >
-          <BarChart3 />
-          <span className="font-semibold mr-auto">{title}</span>
-          <motion.div animate={{ rotate: open ? "-90deg" : "0deg" }}>
-            <ArrowLeft />
-          </motion.div>
-        </div>
-      </div>
-      <motion.div
-        animate={{ height: open ? height : 0 }}
-        className="h-24 overflow-hidden"
-      >
-        <div className="h-full p-2 pl-10 font-medium flex flex-col gap-y-1">
-          {navigations.map((n, i) => (
-            <Link key={i} className="hover:text-gray-500" href={n.to}>
-              {n.name}
-            </Link>
-          ))}
-        </div>
-      </motion.div>
-    </>
-  );
-};

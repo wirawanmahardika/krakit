@@ -1,71 +1,84 @@
+import { Code2, Compass, PlayCircle } from "lucide-react";
+
+const features = [
+  {
+    icon: Code2,
+    badge: "Clean Architecture",
+    title: "Ditulis oleh Programmer Berpengalaman",
+    description:
+      "Kode disusun rapi, modular, dan mudah dibaca menggunakan praktik terbaik industri modern sehingga kamu mudah mempelajarinya kembali.",
+    accent: "text-primary bg-primary/15",
+  },
+  {
+    icon: PlayCircle,
+    badge: "Custom Walkthrough",
+    title: "Video Belajar Khusus Project Request-mu",
+    description:
+      "Setiap milestone dilengkapi video penjelasan langsung dari kode project-mu sendiri—bukan materi generik—agar kamu siap presentasi dan demo.",
+    accent: "text-accent bg-accent/15",
+  },
+  {
+    icon: Compass,
+    badge: "Curated Roadmap",
+    title: "Rekomendasi Sumber Belajar Terkurasi",
+    description:
+      "Setiap video disertai tautan dokumentasi resmi, artikel terpilih, dan referensi lanjutan yang relevan dengan topik yang sedang dibahas.",
+    accent: "text-secondary bg-secondary/15",
+  },
+];
+
 export default function About() {
   return (
-    <div
-      id="why-us"
-      className="container p-10 pt-28 mx-auto flex flex-col gap-y-14"
-    >
-      <div className="flex flex-col justify-between gap-y-3 items-center">
-        <span className="text-3xl">Project Based Learning</span>
-      </div>
+    <section id="why-us" className="py-20 lg:py-28">
+      <div className="container mx-auto px-4 lg:px-8">
+        <div className="grid lg:grid-cols-12 gap-8 items-end mb-14">
+          <div className="lg:col-span-6 space-y-3">
+            <span className="badge badge-outline badge-accent font-mono text-xs">
+              KENAPA KRAKIT
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
+              Project-Based Learning dengan Harga Ramah Mahasiswa
+            </h2>
+          </div>
+          <div className="lg:col-span-6">
+            <p className="text-base-content/75 leading-relaxed">
+              Krakit dirancang untuk membantumu menyelesaikan project tepat
+              waktu sekaligus benar-benar memahami arsitektur, alur data, dan
+              teknologi di baliknya. Hasil maksimal di kelas, skill nyata untuk
+              karier selanjutnya.
+            </p>
+          </div>
+        </div>
 
-      <div className="grid lg:grid-cols-2 gap-9">
-        <div className="flex flex-col justify-between">
-          <p className="text-lg text-justify md:text-left md:text-3xl">
-            Temukan cara terbaik belajar sambil membuat project dengan harga
-            terjangkau untuk mahasiswa
-          </p>
-        </div>
-        <div className="hidden lg:block">
-          <p>
-            Krakit dirancang untuk memberdayakan Anda dengan keterampilan
-            yang dibutuhkan untuk mendapatkan nilai yang diimpikan. Dengan fokus
-            pada pengetahuan praktis dan penerapan di dunia nyata, Anda akan
-            siap memahami gambaran besar tentang cara pembuatan aplikasi serta
-            pengetahun sekilas tentang teknologi yang digunakan sehingga
-            memudahkan perjalanan belajar selanjutnya.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="card card-border bg-base-200">
-          <div className="card-body">
-            <h2 className="card-title text-base md:text-lg">
-              Expert Programmer dengan pengalaman berbagai teknologi modern
-            </h2>
-            <p className="text-xs md:text-sm">
-              Kami memiliki banyak variasi teknologi yang dikuasai dengan
-              penulisan kode yang optimal dan mudah dibaca serta pengalaman
-              bertahun-tahun dalam penggunaannya
-            </p>
-          </div>
-        </div>
-        <div className="card card-border bg-base-200">
-          <div className="card-body">
-            <h2 className="card-title text-base md:text-lg">
-              Video belajar khusus untuk project request anda
-            </h2>
-            <p className="text-xs md:text-sm">
-              Project anda akan memiliki tutorial video yang terkait langsung
-              dengan project request anda saat itu yang memungkinkan anda
-              belajar dengan lebih mudah
-            </p>
-          </div>
-        </div>
-        <div className="card card-border bg-base-200">
-          <div className="card-body">
-            <h2 className="card-title text-base md:text-lg">
-              Rekomendasi sumber belajar unggulan pada tiap tutorial
-            </h2>
-            <p className="text-xs md:text-sm">
-              Kami akan memberikan rekomendasi sumber belajar terbaik langsung
-              untuk menambah ilmu lebih luas lagi terhadap topik pelajaran yang
-              dibahas. Sumber berupa dokumentasi asli teknologi, video youtube
-              dan beberapa artikel terkait
-            </p>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {features.map((feature) => {
+            const Icon = feature.icon;
+            return (
+              <article
+                key={feature.title}
+                className="card bg-base-200 border border-base-300 hover:border-primary/50 transition-colors"
+              >
+                <div className="card-body gap-4">
+                  <div className="flex items-center justify-between">
+                    <div className={`p-3 rounded-xl ${feature.accent}`}>
+                      <Icon className="size-6" />
+                    </div>
+                    <span className="badge badge-ghost badge-sm font-mono">
+                      {feature.badge}
+                    </span>
+                  </div>
+                  <h3 className="card-title text-lg leading-snug">
+                    {feature.title}
+                  </h3>
+                  <p className="text-sm text-base-content/75 leading-relaxed">
+                    {feature.description}
+                  </p>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
-    </div>
+    </section>
   );
 }

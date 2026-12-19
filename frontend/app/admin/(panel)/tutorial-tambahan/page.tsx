@@ -1,12 +1,21 @@
 "use client";
 
-import axios from "axios";
+import {
+  ExternalLink,
+  LibraryBig,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+} from "lucide-react";
 import Link from "next/link";
-import { useEffect, useReducer, useState } from "react";
+import { useEffect, useMemo, useReducer, useState } from "react";
 import ModalConfirmation, { openModal } from "@/components/admin/Modal";
 import { tutorialTambahanReducer } from "@/hooks/reducers/tutorialTambahanReducer";
-import { AxiosAdminAuth } from "@/lib/axios";
+import { adminApi, getErrorMessage } from "@/lib/api";
+import { formatHostname } from "@/lib/format";
 import {
+  errorToast,
   loadingErrorToast,
   loadingSuccessToast,
   loadingToast,
@@ -14,99 +23,181 @@ import {
 import { defaultTutorialTambahan } from "@/types/tutorialTambahan";
 
 export default function TutorialTambahanInfoPage() {
-  const [tutorialTambahan, dispatch] = useReducer(tutorialTambahanReducer, []);
-  const [idTutorialTambahan, setIdTutorialTambahan] = useState(0);
+  const [resources, dispatch] = useReducer(tutorialTambahanReducer, []);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [selectedId, setSelectedId] = useState(0);
 
   useEffect(() => {
-    AxiosAdminAuth.get("/admin/tutorial-tambahans")
-      .then((res) => {
-        dispatch({ type: "isi", payload: res.data.data || [] });
-      })
+    const controller = new AbortController();
+    adminApi
+      .getResources(controller.signal)
+      .then((data) => dispatch({ type: "isi", payload: data }))
       .catch((err) => {
-        console.log(err);
-      });
+        if ((err as Error).name !== "AbortError") {
+          errorToast(getErrorMessage(err, "Gagal memuat referensi belajar"));
+        }
+      })
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
   }, []);
 
-  const hapusTutorialTambahan = (id: number) => async () => {
-    const idToast = loadingToast();
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return resources;
+    return resources.filter(
+      (r) =>
+        r.name.toLowerCase().includes(q) ||
+        r.link.toLowerCase().includes(q) ||
+        (r.tutorial?.name || "").toLowerCase().includes(q)
+    );
+  }, [resources, query]);
+
+  const handleDelete = async () => {
+    if (!selectedId) return;
+    const idToast = loadingToast("Menghapus referensi belajar...");
     try {
-      const res = await AxiosAdminAuth.delete("/admin/tutorial-tambahan/" + id);
+      const msg = await adminApi.deleteResource(selectedId);
       dispatch({
         type: "hapus",
-        payload: [{ ...defaultTutorialTambahan, id }],
+        payload: [{ ...defaultTutorialTambahan, id: selectedId }],
       });
-      loadingSuccessToast(idToast, res.data);
-    } catch (error: unknown) {
-      const message =
-        axios.isAxiosError(error) && typeof error.response?.data === "string"
-          ? error.response.data
-          : "something went wrong, segera hubungi backend";
-      loadingErrorToast(idToast, message);
-      console.log(error);
+      loadingSuccessToast(idToast, msg || "Referensi berhasil dihapus");
+    } catch (error) {
+      loadingErrorToast(
+        idToast,
+        getErrorMessage(error, "Gagal menghapus referensi")
+      );
     }
   };
 
   return (
-    <div className="flex flex-col gap-y-3">
-      <h2 className="text-3xl font-semibold">Tutorial Tambahan Info</h2>
-      <Link href="/admin/tutorial-tambahan/tambah" className="btn btn-info w-fit">
-        Tambah
-      </Link>
-      <ModalConfirmation
-        id="tutorial-tambahan-info"
-        message="Yakin ingin menghapus tutorial tambahan tersebut?"
-        clickAction={hapusTutorialTambahan(idTutorialTambahan)}
-      />
-
-      <div className="overflow-x-auto mt-4">
-        <table className="table table-zebra">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Tutorial</th>
-              <th>Nama</th>
-              <th>Link</th>
-              <th>Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {tutorialTambahan.map((t, i) => (
-              <tr key={t.id}>
-                <td>{i + 1}</td>
-                <td>{t.tutorial?.name}</td>
-                <td>{t.name}</td>
-                <td>
-                  <a
-                    className="hover:text-blue-600 underline underline-offset-2"
-                    href={t.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {t.link}
-                  </a>
-                </td>
-                <td className="space-x-4">
-                  <button
-                    onClick={() => {
-                      openModal("tutorial-tambahan-info");
-                      setIdTutorialTambahan(t.id);
-                    }}
-                    className="btn btn-error"
-                  >
-                    Hapus
-                  </button>
-                  <Link
-                    href={`/admin/tutorial-tambahan/update/${t.id}`}
-                    className="btn btn-accent"
-                  >
-                    Edit
-                  </Link>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+            Referensi Belajar
+          </h1>
+          <p className="text-sm text-base-content/70">
+            Tautan dokumentasi resmi, artikel, dan sumber belajar tambahan per
+            tutorial.
+          </p>
+        </div>
+        <Link
+          href="/admin/tutorial-tambahan/tambah"
+          className="btn btn-primary gap-1.5 w-fit"
+        >
+          <Plus className="size-4" />
+          Tambah Referensi
+        </Link>
       </div>
+
+      <div className="card bg-base-200 border border-base-300">
+        <div className="card-body p-4 sm:p-6 gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="input input-sm bg-base-100 w-full sm:w-72">
+              <Search className="size-4 text-base-content/50" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Cari referensi, tutorial, atau URL..."
+              />
+            </label>
+            <span className="badge badge-ghost font-mono text-xs">
+              {filtered.length} referensi
+            </span>
+          </div>
+
+          {loading ? (
+            <div className="space-y-2.5">
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="skeleton h-12 w-full rounded-lg" />
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="py-12 text-center space-y-2">
+              <LibraryBig className="size-9 text-base-content/30 mx-auto" />
+              <p className="font-semibold">Belum ada referensi belajar</p>
+              <p className="text-xs text-base-content/60">
+                Tambahkan tautan dokumentasi atau artikel untuk memperkaya
+                tutorial.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th className="w-12">#</th>
+                    <th>Tutorial</th>
+                    <th>Judul Referensi</th>
+                    <th>Tautan</th>
+                    <th className="text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((item, i) => (
+                    <tr key={item.id} className="hover:bg-base-300/40">
+                      <th className="font-mono text-xs text-base-content/60">
+                        {i + 1}
+                      </th>
+                      <td>
+                        <span className="badge badge-accent badge-soft badge-sm capitalize">
+                          {item.tutorial?.name || "-"}
+                        </span>
+                      </td>
+                      <td className="font-semibold">{item.name}</td>
+                      <td>
+                        <a
+                          href={item.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="link link-primary inline-flex items-center gap-1 text-xs font-mono"
+                        >
+                          {formatHostname(item.link)}
+                          <ExternalLink className="size-3" />
+                        </a>
+                      </td>
+                      <td>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Link
+                            href={`/admin/tutorial-tambahan/update/${item.id}`}
+                            className="btn btn-ghost btn-xs gap-1"
+                          >
+                            <Pencil className="size-3.5" />
+                            Edit
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedId(item.id);
+                              openModal("delete-resource-modal");
+                            }}
+                            className="btn btn-ghost btn-xs text-error gap-1"
+                          >
+                            <Trash2 className="size-3.5" />
+                            Hapus
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <ModalConfirmation
+        id="delete-resource-modal"
+        title="Hapus Referensi Belajar?"
+        message="Tautan referensi ini akan dihapus dari daftar materi tambahan."
+        confirmLabel="Ya, Hapus"
+        clickAction={handleDelete}
+      />
     </div>
   );
 }

@@ -1,10 +1,12 @@
 "use client";
 
-import axios from "axios";
-import { useParams } from "next/navigation";
+import { Eye, EyeOff, Save } from "lucide-react";
+import { useParams, useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useState } from "react";
-import { AxiosAdminAuth } from "@/lib/axios";
+import AdminFormShell from "@/components/admin/AdminFormShell";
+import { adminApi, getErrorMessage } from "@/lib/api";
 import {
+  errorToast,
   loadingErrorToast,
   loadingSuccessToast,
   loadingToast,
@@ -13,74 +15,119 @@ import type { UserType } from "@/types/user";
 
 export default function UserUpdatePage() {
   const { id } = useParams<{ id: string }>();
-  const [user, setUser] = useState<UserType>();
+  const router = useRouter();
+  const [user, setUser] = useState<UserType | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (!id) return;
-    AxiosAdminAuth.get("/admin/user/" + id)
-      .then((res) => {
-        setUser(res.data.data);
+    const controller = new AbortController();
+    adminApi
+      .getUser(id, controller.signal)
+      .then((data) => setUser(data))
+      .catch((err) => {
+        if ((err as Error).name !== "AbortError") {
+          errorToast(getErrorMessage(err, "Gagal memuat data mahasiswa"));
+        }
       })
-      .catch((err) => console.log(err));
+      .finally(() => setLoading(false));
+
+    return () => controller.abort();
   }, [id]);
 
-  const updateUser = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submitting || !id) return;
     const formData = new FormData(e.currentTarget);
-    const body = {
-      username: String(formData.get("username") || ""),
+    const payload = {
+      username: String(formData.get("username") || "").trim(),
       password: String(formData.get("password") || ""),
     };
 
-    const idToast = loadingToast();
+    setSubmitting(true);
+    const idToast = loadingToast("Memperbarui akun mahasiswa...");
     try {
-      const res = await AxiosAdminAuth.patch("/admin/user/update/" + id, body);
-      loadingSuccessToast(idToast, res.data);
-    } catch (error: unknown) {
-      const message =
-        axios.isAxiosError(error) && typeof error.response?.data === "string"
-          ? error.response.data
-          : "something went wrong, segera hubungi backend";
-      loadingErrorToast(idToast, message);
-      console.log(error);
+      const msg = await adminApi.updateUser(id, payload);
+      loadingSuccessToast(idToast, msg || "Akun mahasiswa berhasil diperbarui");
+      router.push("/admin/user");
+    } catch (error) {
+      loadingErrorToast(
+        idToast,
+        getErrorMessage(error, "Gagal memperbarui mahasiswa")
+      );
+      setSubmitting(false);
     }
   };
 
   return (
-    <div className="flex flex-col items-center justify-center h-full gap-y-9">
-      <h3 className="text-3xl font-bold">Update User</h3>
-      <form
-        onSubmit={updateUser}
-        className="flex flex-col items-center w-2/5 gap-y-4"
-      >
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Username</label>
-          <input
-            defaultValue={user?.username}
-            name="username"
-            type="text"
-            className="input w-full"
-            autoComplete="off"
-            required
-          />
+    <AdminFormShell
+      title="Edit Akun Mahasiswa"
+      description="Perbarui username atau password mahasiswa."
+      backHref="/admin/user"
+      backLabel="Kembali ke Daftar Mahasiswa"
+    >
+      {loading ? (
+        <div className="space-y-4">
+          <div className="skeleton h-12 w-full" />
+          <div className="skeleton h-12 w-full" />
         </div>
+      ) : (
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Username</legend>
+            <input
+              defaultValue={user?.username}
+              name="username"
+              type="text"
+              className="input w-full bg-base-100"
+              autoComplete="off"
+              required
+            />
+          </fieldset>
 
-        <div className="flex flex-col gap-y-1 w-full">
-          <label className="font-medium text-lg">Password</label>
-          <input
-            defaultValue={user?.password}
-            name="password"
-            type="password"
-            className="input w-full"
-            autoComplete="off"
-            required
-          />
-        </div>
+          <fieldset className="fieldset">
+            <legend className="fieldset-legend">Password</legend>
+            <label className="input w-full bg-base-100">
+              <input
+                defaultValue={user?.password}
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="off"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((p) => !p)}
+                className="btn btn-ghost btn-xs btn-circle"
+                aria-label="Toggle password"
+              >
+                {showPassword ? (
+                  <EyeOff className="size-4" />
+                ) : (
+                  <Eye className="size-4" />
+                )}
+              </button>
+            </label>
+          </fieldset>
 
-        <button type="submit" className="btn btn-accent">
-          Submit
-        </button>
-      </form>
-    </div>
+          <div className="flex justify-end pt-2">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn btn-primary gap-2"
+            >
+              {submitting ? (
+                <span className="loading loading-spinner loading-sm" />
+              ) : (
+                <Save className="size-4" />
+              )}
+              Simpan Perubahan
+            </button>
+          </div>
+        </form>
+      )}
+    </AdminFormShell>
   );
 }

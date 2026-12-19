@@ -72,3 +72,11 @@ func UserID(c fiber.Ctx) uint {
 	}
 	return claims.UserID
 }
+
+func Username(c fiber.Ctx) string {
+	claims := Claims(c)
+	if claims == nil {
+		return ""
+	}
+	return claims.Username
+}

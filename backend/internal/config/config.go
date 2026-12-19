@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"krakit-backend/internal/platform/storage"
 	"krakit-backend/internal/platform/token"
 
 	"github.com/joho/godotenv"
@@ -23,11 +24,17 @@ type AppConfig struct {
 	JWTAudience    string
 	JWTAccessTTL   time.Duration
 	JWTRefreshTTL  time.Duration
-	CookieSecure   bool
-	CookieSameSite string
-	AWSBucket      string
-	AWSEndpoint    string
-	CORSOrigins    []string
+	CookieSecure       bool
+	CookieSameSite     string
+	AWSBucket          string
+	AWSRegion          string
+	AWSAccessKeyID     string
+	AWSSecretAccessKey string
+	AWSSessionToken    string
+	AWSEndpoint        string
+	AWSPublicEndpoint  string
+	AWSUsePathStyle    bool
+	CORSOrigins        []string
 }
 
 func Load() *AppConfig {
@@ -55,11 +62,17 @@ func Load() *AppConfig {
 		JWTAudience:    getEnv("JWT_AUDIENCE", "krakit-client"),
 		JWTAccessTTL:   getDurationEnv("JWT_ACCESS_TTL", 15*time.Minute),
 		JWTRefreshTTL:  getDurationEnv("JWT_REFRESH_TTL", 7*24*time.Hour),
-		CookieSecure:   getBoolEnv("COOKIE_SECURE", false),
-		CookieSameSite: getEnv("COOKIE_SAME_SITE", "Lax"),
-		AWSBucket:      os.Getenv("AWS_BUCKET"),
-		AWSEndpoint:    os.Getenv("AWS_ENDPOINT"),
-		CORSOrigins:    origins,
+		CookieSecure:       getBoolEnv("COOKIE_SECURE", false),
+		CookieSameSite:     getEnv("COOKIE_SAME_SITE", "Lax"),
+		AWSBucket:          os.Getenv("AWS_BUCKET"),
+		AWSRegion:          getEnv("AWS_REGION", storage.DefaultRegion),
+		AWSAccessKeyID:     os.Getenv("AWS_ACCESS_KEY_ID"),
+		AWSSecretAccessKey: os.Getenv("AWS_SECRET_ACCESS_KEY"),
+		AWSSessionToken:    os.Getenv("AWS_SESSION_TOKEN"),
+		AWSEndpoint:        os.Getenv("AWS_ENDPOINT"),
+		AWSPublicEndpoint:  os.Getenv("AWS_PUBLIC_ENDPOINT"),
+		AWSUsePathStyle:    getBoolEnv("AWS_USE_PATH_STYLE", false),
+		CORSOrigins:        origins,
 	}
 }
 
@@ -97,7 +110,24 @@ func (c *AppConfig) ValidateForAPI() error {
 		return fmt.Errorf("invalid COOKIE_SAME_SITE %q: must be Lax, Strict, or None", c.CookieSameSite)
 	}
 
+	if err := c.StorageConfig().ValidateCredentialsAndEndpoints(); err != nil {
+		return err
+	}
+
 	return nil
+}
+
+func (c *AppConfig) StorageConfig() storage.Config {
+	return storage.Config{
+		Bucket:          c.AWSBucket,
+		Region:          c.AWSRegion,
+		AccessKeyID:     c.AWSAccessKeyID,
+		SecretAccessKey: c.AWSSecretAccessKey,
+		SessionToken:    c.AWSSessionToken,
+		Endpoint:        c.AWSEndpoint,
+		PublicEndpoint:  c.AWSPublicEndpoint,
+		UsePathStyle:    c.AWSUsePathStyle,
+	}
 }
 
 func (c *AppConfig) TokenConfig() token.Config {

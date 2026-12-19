@@ -29,7 +29,7 @@ func main() {
 	}
 	defer sqlDB.Close()
 
-	blobStorage := storage.NewBlobStorage(cfg.AWSBucket, cfg.AWSEndpoint)
+	blobStorage := storage.NewBlobStorage(cfg.StorageConfig())
 	defer blobStorage.Close()
 
 	srv, err := server.New(cfg, db, blobStorage)

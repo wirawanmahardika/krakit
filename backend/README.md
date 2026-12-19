@@ -9,7 +9,7 @@ REST API untuk platform **Krakit** (*Rakit Project IT Sambil Belajar*), dibangun
 - **Auth**: JWT (`github.com/gofiber/contrib/v3/jwt`, `github.com/golang-jwt/jwt/v5`)
 - **Database**: PostgreSQL dengan GORM & `pgx/v5`
 - **Migration**: `golang-migrate/migrate/v4` dengan SQL ter-embed (`go:embed`)
-- **Storage**: S3-compatible Object Storage (`gocloud.dev/blob`)
+- **Storage**: S3-compatible Object Storage (`aws-sdk-go-v2/service/s3`)
 
 ## Struktur Direktori
 
@@ -63,7 +63,13 @@ cp .env.example .env
 | `SERVER_ADDR` | Tidak | `localhost:3000` | Alamat & port server HTTP |
 | `CORS_ORIGINS` | Tidak | `http://localhost:4000,http://localhost:4001` | Daftar origin CORS (dipisah koma) |
 | `AWS_BUCKET` | Untuk media | - | Nama bucket S3 |
-| `AWS_ENDPOINT` | Untuk media | - | Endpoint S3-compatible storage |
+| `AWS_REGION` | Tidak | `us-east-1` | Region S3 (gunakan `auto` untuk Cloudflare R2) |
+| `AWS_ACCESS_KEY_ID` | Untuk media* | - | Access key ID (*opsional jika memakai IAM Role / default AWS credential chain) |
+| `AWS_SECRET_ACCESS_KEY` | Untuk media* | - | Secret access key (*wajib jika `AWS_ACCESS_KEY_ID` diisi) |
+| `AWS_SESSION_TOKEN` | Tidak | - | Session token sementara (STS), opsional |
+| `AWS_ENDPOINT` | Tidak | - | Endpoint custom S3-compatible storage (misal `http://localhost:9000` untuk MinIO atau endpoint R2) |
+| `AWS_PUBLIC_ENDPOINT` | Tidak | `AWS_ENDPOINT` | Endpoint publik khusus untuk presigned URL (berguna saat backend memakai endpoint internal Docker/VPC) |
+| `AWS_USE_PATH_STYLE` | Tidak | `false` | Set `true` untuk MinIO/LocalStack/provider yang butuh path-style URL (`endpoint/bucket/key`) |
 
 ## Menjalankan Server
 

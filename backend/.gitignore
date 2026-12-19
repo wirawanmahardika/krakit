@@ -47,6 +47,7 @@ profile.out
 # Environment files (caution: only if you use dotenv)
 .env
 .env.*
+!.env.example
 
 # Docker / container
 *.tar

@@ -1,2 +1,0 @@
-perintah up : migrate -database 'postgres://postgres:postgres@localhost:5432/krakit?sslmode=disable' -path db/migration up
-perintah down : migrate -database 'postgres://postgres:postgres@localhost:5432/krakit?sslmode=disable' -path db/migration down

@@ -1,36 +1,95 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Krakit Frontend
 
-## Getting Started
+Aplikasi web untuk platform **Krakit** (*Rakit Project IT Sambil Belajar*), menggabungkan **Landing Page**, **Learning App**, dan **Admin Panel** dalam satu project Next.js App Router.
 
-First, run the development server:
+## Tech Stack
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+- **Framework**: Next.js 16 (App Router) & React 19
+- **Bahasa**: TypeScript
+- **Styling**: Tailwind CSS v4 & DaisyUI v5
+- **Animasi & Ikon**: Framer Motion & Lucide React
+- **HTTP Client**: Axios
+- **Notifikasi**: React Toastify
+- **Package Manager**: Bun (`bun@1.5.0`)
+
+## Struktur Direktori
+
+```text
+frontend/
+├── app/
+│   ├── page.tsx                  # Landing page (/)
+│   ├── login/                    # Login user (/login)
+│   ├── (learning)/               # Learning app (user)
+│   │   ├── home/                 # Beranda user (/home)
+│   │   ├── learn/                # Daftar materi & step (/learn)
+│   │   └── watch/                # Halaman nonton tutorial (/watch/[id_step]/tutorial/[id_tutorial])
+│   └── admin/
+│       ├── login/                # Login admin (/admin/login)
+│       └── (panel)/              # Admin panel (/admin, /admin/user/*, /admin/step/*, /admin/tutorial/*, /admin/tutorial-tambahan/*)
+├── components/
+│   ├── landing/                  # Komponen halaman utama
+│   ├── learning/                 # Komponen learning app
+│   ├── admin/                    # Komponen panel admin (Sidebar, Modal)
+│   ├── BrandLogo.tsx
+│   └── ToastProvider.tsx
+├── hooks/
+│   ├── useAuth.ts                # Hook autentikasi
+│   └── reducers/                 # Reducer state untuk user, step, tutorial, tutorial tambahan
+├── lib/
+│   ├── axios.ts                  # Instance Axios menuju backend API
+│   ├── directToWa.ts             # Helper redirect ke WhatsApp
+│   └── toast.ts                  # Helper notifikasi toast
+├── types/                        # Definisi tipe TypeScript
+└── public/                       # Aset statis (gambar, ikon, logo)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Konfigurasi Environment
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Salin `.env.example` menjadi `.env.local` lalu sesuaikan nilainya:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+cp .env.example .env.local
+```
 
-## Learn More
+| Variable | Contoh | Keterangan |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SERVER_URL` | `http://localhost:3000` | Base URL REST API backend |
+| `NEXT_PUBLIC_WA` | `6281234567890` | Nomor WhatsApp kontak (format internasional tanpa `+`) |
 
-To learn more about Next.js, take a look at the following resources:
+## Menjalankan Project
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Install dependensi (jika belum):
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```bash
+bun install
+```
 
-## Deploy on Vercel
+Jalankan development server dari root monorepo:
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```bash
+make dev-frontend
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Atau dari dalam folder `frontend/`:
+
+```bash
+bun run dev
+```
+
+Aplikasi berjalan secara default di `http://localhost:4000`.
+
+## Script & Verifikasi
+
+```bash
+bun run dev     # Development server (port 4000)
+bun run build   # Build production
+bun run start   # Jalankan hasil build (port 4000)
+bun run lint    # Cek lint dengan ESLint
+```
+
+Dari root monorepo, tersedia juga:
+
+```bash
+make build-frontend
+make lint-frontend
+```

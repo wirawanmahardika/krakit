@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"krakit-backend/db/migration"
+	"krakit-backend/internal/platform/database/migrations"
 	"krakit-backend/internal/platform/config"
 
 	"github.com/golang-migrate/migrate/v4"
@@ -90,7 +90,7 @@ func main() {
 }
 
 func newMigrator(dbURL string) (*migrate.Migrate, func(), error) {
-	sourceDriver, err := iofs.New(migration.Files, ".")
+	sourceDriver, err := iofs.New(migrations.Files, ".")
 	if err != nil {
 		return nil, nil, fmt.Errorf("create iofs source: %w", err)
 	}
@@ -150,7 +150,7 @@ func createMigration(args []string) error {
 	}
 
 	timestamp := time.Now().UTC().Format("20060102150405")
-	dir := filepath.Join("db", "migration")
+	dir := filepath.Join("internal", "platform", "database", "migrations")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}

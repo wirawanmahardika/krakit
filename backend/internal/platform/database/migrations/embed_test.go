@@ -1,15 +1,15 @@
-package migration_test
+package migrations_test
 
 import (
 	"testing"
 
-	"krakit-backend/db/migration"
+	"krakit-backend/internal/platform/database/migrations"
 
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 )
 
 func TestEmbeddedMigrationsValid(t *testing.T) {
-	driver, err := iofs.New(migration.Files, ".")
+	driver, err := iofs.New(migrations.Files, ".")
 	if err != nil {
 		t.Fatalf("failed to load embedded migrations: %v", err)
 	}
